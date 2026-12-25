@@ -47,11 +47,11 @@ This repository packages the clean, text-only source patches, original UI transl
 
 Audited against upstream [`khasinski/parasite-eve-pc`](https://github.com/khasinski/parasite-eve-pc) **`0.18`** (`main`). Full breakdown and scoping notes live in [`docs/UPSTREAM_PR_PLAN.en.md`](docs/UPSTREAM_PR_PLAN.en.md):
 
-| Priority | Topic | Status in Upstream `0.18` | Recommendation |
+| Priority | Topic | Status in Upstream `0.18` | Action / Status |
 |---|---|---|---|
-| **High** | Android JP save prefix (`BISLPS-01230`) + exclude `.bin` from entry images | Upstream still matches `BASLUS-00662` only | Small focused English PR |
-| **High** | `src/main/boot/main.c` `mount_images:` C11 label fix | Declaration still follows label directly (fails on Clang `-std=c11`) | 1-line PR |
-| **High** | Desktop portable relative disc paths (+ optional local `hd/` lookup) | Upstream routes `Host_DataPath` on `PE_PS5` only | Focused PR |
+| **High** | Android JP save prefix (`BISLPS-01230`) | Upstream `0.18` matched `BASLUS-00662` only | **Submitted**: [PR #436](https://github.com/khasinski/parasite-eve-pc/pull/436) (`OPEN`) |
+| **High** | `src/main/boot/main.c` `mount_images:` C11 label fix | Declaration followed label directly (fails on Clang `-std=c11`) | **Submitted**: [PR #437](https://github.com/khasinski/parasite-eve-pc/pull/437) (`OPEN`) |
+| **High** | Desktop portable relative disc paths (`Host_PortableRoot`) | Upstream routed `Host_DataPath` on `PE_PS5` only | **Submitted**: [PR #438](https://github.com/khasinski/parasite-eve-pc/pull/438) (`OPEN`) |
 | **Medium** | Android 5-button top bar + orientation toggle + touch pad drag/scale editor | Upstream `#397` only hides Settings on physical gamepad | Strip personal branding/zh text & reconcile `#397`, then PR |
 | **Discuss** | Optional external CJK fallback font for F1/Escape + UI zh strings | `pe_ui_raster.c` already hooks `pe_l10n_ui`; no CJK font fallback | No third-party `.ttf`; map strings to `mod/ui/<FNV1a>` |
 | **Optional** | Zero-copy APK CHD reading (`AAsset_openFileDescriptor64` + `funopen`) | Not present upstream | Open an issue first to gauge interest |

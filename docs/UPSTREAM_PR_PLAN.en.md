@@ -11,11 +11,11 @@
 
 ## Summary Table
 
-| ID | Area | Status in Upstream `0.18` | Priority | Action |
+| ID | Area | Status in Upstream `0.18` | Priority | Status / Action |
 |---|---|---|---|---|
-| **PR #1** | Android JP save prefix (`BISLPS-01230`) + exclude `.bin` from entry images | `LauncherActivity.java` still matches `BASLUS-00662000000[01][A-O]` only | **High** | Submit as a small English PR |
-| **PR #2** | `src/main/boot/main.c` `mount_images:` C11 compatibility fix | Declaration still follows label directly (fails Clang `-std=c11`) | **High** | 1-line standalone PR |
-| **PR #3** | Desktop portable relative disc paths + optional local `hd/` detection | Upstream `main.c` applies `Host_DataPath` on `PE_PS5` only | **High** | Focused PR |
+| **[PR #436](https://github.com/khasinski/parasite-eve-pc/pull/436)** | Android JP save prefix (`BISLPS-01230`) | `LauncherActivity.java` matched `BASLUS-00662000000[01][A-O]` only; upstream `0.18` already lists `.cue` entry images only | **High** | **Submitted (open)** · `fix/android-jp-saves` (`+5 / -4`) |
+| **[PR #437](https://github.com/khasinski/parasite-eve-pc/pull/437)** | `src/main/boot/main.c` `mount_images:` C11 compatibility fix | Declaration followed label directly (fails Clang `-std=c11`) | **High** | **Submitted (open)** · `fix/c11-mount-images-label` (`+1 / -1`) |
+| **[PR #438](https://github.com/khasinski/parasite-eve-pc/pull/438)** | Desktop portable relative disc paths | Upstream `main.c` applied `Host_DataPath` on `PE_PS5` only | **High** | **Submitted (open)** · `fix/portable-relative-disc-paths` (`+244 / -25`, incl. `welcome.h` & `test-host-settings`) |
 | **PR #4** | Android 5-button top bar + orientation toggle + 11-element pad drag/scale editor | Upstream `#397` only hides Settings when a physical controller is active | **Medium** | Translate to English, drop branding, reconcile `#397` |
 | **PR #5** | On-demand external CJK fallback font for F1/Escape + UI zh-Hans strings | `pe_ui_raster.c` hooks `pe_l10n_ui` but has no CJK fallback; `settings_overlay.h` lacks UTF-8 decoding & CJK fallback | **Discuss first** | Open an issue on font-loading policy; adapt strings to `mod/ui/<FNV1a>` |
 | **PR #6** | Zero-copy APK STORED CHD streaming (`AAsset_openFileDescriptor64` + `funopen` + `DeleteLocalRef`) | Not present upstream | **Optional** | Gauge maintainer interest via an issue first |
@@ -28,23 +28,29 @@
 
 ## Scoping Details
 
-### PR #1: Android JP Save Prefix & Entry Image Filter
-- **Files**: `android/app/src/main/java/com/khasinski/parasiteeve/LauncherActivity.java` (and `bundledAsset` validation in `GameActivity.java`).
+### PR #1 → Submitted: [PR #436](https://github.com/khasinski/parasite-eve-pc/pull/436) (Android JP Save Prefix)
+- **Branch / State**: `metalmouse2022-dev:fix/android-jp-saves` → `OPEN` (`MERGEABLE`, 1 file, `+5 / -4`).
+- **File**: `android/app/src/main/java/com/khasinski/parasiteeve/LauncherActivity.java`.
+- **Submitted scope**:
+  - Extracted `SAVE_NAME_PATTERN = "(?:BASLUS-00662|BISLPS-01230)000000[01][A-O]"` across raw save import, ZIP entry validation, and save export, and updated the missing-save error message.
+  - Upstream `0.18` already lists `.cue` entry images only in `LauncherActivity.java`, so `.bin`/`.chd`/auto-launch tweaks were intentionally left out for a minimal diff.
+- **Local verification**: full `javac` build of app + SDL Java sources against `android-34/android.jar` (exit 0); regex check `4 accepted / 6 rejected`.
+
+### PR #2 → Submitted: [PR #437](https://github.com/khasinski/parasite-eve-pc/pull/437) (`mount_images:` C11 Label Fix)
+- **Branch / State**: `metalmouse2022-dev:fix/c11-mount-images-label` → `OPEN` (`MERGEABLE`, 1 file, `+1 / -1`).
+- **File**: `src/main/boot/main.c`.
+- **Change**: Added an empty statement (`mount_images:;`), matching `images_ready:;` later in the same function, fixing Clang `-std=c11` (Android NDK r26).
+- **Local verification**: NDK r26 Clang `-std=c11 -fsyntax-only` on the exact construct (before: exit 1, after: exit 0).
+
+### PR #3 → Submitted: [PR #438](https://github.com/khasinski/parasite-eve-pc/pull/438) (Desktop Portable Relative Disc Paths)
+- **Branch / State**: `metalmouse2022-dev:fix/portable-relative-disc-paths` → `OPEN` (`MERGEABLE`, 3 files, `+244 / -25`).
+- **Files**: `src/main/boot/main.c`, `src/main/boot/welcome.h`, `tests/original_input_rules.c`.
 - **Changes**:
-  - Broaden save regex from `BASLUS-00662000000[01][A-O]` to `(?:BASLUS-00662|BISLPS-01230)000000[01][A-O]` so Japanese-base saves import/export/scan cleanly.
-  - Drop `.bin` from `isImageName` used for `--disc`/`--disc2` entry points (`.bin` is track data paired with `.cue`); keep `.cue`/`.bin`/`.chd` accepted in the folder importer.
-- **Note**: Keep all messages in English and leave out auto-launch tweaks.
-
-### PR #2: `mount_images:` C11 Label-Declaration Fix
-- **File**: `src/main/boot/main.c`.
-- **Change**: Add an empty statement `;` right after `mount_images:` so strict Clang `-std=c11` (e.g., Android NDK r26) compiles cleanly without relying on GCC's extension.
-
-### PR #3: Desktop Portable Relative Disc Paths & Local `hd/` Discovery
-- **File**: `src/main/boot/main.c`.
-- **Change**: Add `Host_ExecutableDir()`, `Host_IsAbsolutePath()`, `Host_DataPath()`, and `Host_PortablePath()`:
-  - Resolve non-absolute `[discs]` paths against `SDL_GetBasePath()` instead of the current working directory.
-  - Write paths back as relative when located inside the executable folder so portable installs survive being moved or renamed.
-  - Optionally in a separate commit: auto-detect `hd/manifest.json` next to the executable as a local preview pack.
+  - Added `Host_PortableRoot()` (handles macOS `.app/Contents/` and strips trailing separators except roots) and `host_portable_active` for `--portable`, `portable.txt`, and existing `userdata/`.
+  - Resolved relative `[discs]` paths against the portable root via `Host_ResolveDiscPath()` in `Host_OpenDisc()`, falling back to the original path so cwd-relative CLI invocations keep working.
+  - Unified `Host_FormatDiscPath()` across `Host_ChooseDiscs()`, `Host_InstallImage()`, `main()`, and `Host_WelcomeApplyDiscs()` with separator-boundary checks and Windows slash/case equivalence; added `TestPortableDiscPaths()` in `tests/original_input_rules.c`.
+- **Local verification**: Windows MinGW GCC 16.2.0 (`-DPE_MODS=OFF -DPE_DESKTOP_MOD_DOWNLOADS=OFF`), `ctest -R "^host-settings$"` passed (1/1, 2.21s).
+- **Note**: Optional local `hd/manifest.json` auto-detection was kept out of PR #438 to keep the PR focused.
 
 ### PR #4: Android Top System Bar, Orientation Toggle & Virtual Pad Editor
 - **File**: `android/app/src/main/java/com/khasinski/parasiteeve/GameActivity.java`.

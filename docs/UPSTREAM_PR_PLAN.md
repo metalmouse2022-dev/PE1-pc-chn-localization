@@ -11,11 +11,11 @@
 
 ## 总览表
 
-| 编号 | 改动模块 | 上游 `0.18` 核查现状 | 推荐程度 | 建议动作 |
+| 编号 | 改动模块 | 上游 `0.18` 核查现状 | 推荐程度 | 状态 / 建议动作 |
 |---|---|---|---|---|
-| **PR #1** | Android 日版存档前缀（`BISLPS-01230`）+ 入口镜像排除 `.bin` | `LauncherActivity.java` 仍仅匹配 `BASLUS-00662000000[01][A-O]` | **高推荐** | 拆成独立小 PR（英文） |
-| **PR #2** | `src/main/boot/main.c` `mount_images:` C11 兼容修复 | 标签后仍紧接 `unsigned mounted_region = ~0u;`，Clang `-std=c11` 报错 | **高推荐** | 独立 1 行修复 PR |
-| **PR #3** | 桌面端便携模式相对路径解析/回写 + 可选本地 `hd/` 自动探测 | 上游 `main.c` 仅 `PE_PS5` 走 `Host_DataPath` | **高推荐** | 独立 PR（参考便携相对路径设计） |
+| **[PR #436](https://github.com/khasinski/parasite-eve-pc/pull/436)** | Android 日版存档前缀（`BISLPS-01230`） | `LauncherActivity.java` 原仅匹配 `BASLUS-00662000000[01][A-O]`；上游 `0.18` 原本就只以 `.cue` 列入口 | **高推荐** | **已提交（待审核）** · `fix/android-jp-saves`（`+5 / -4`） |
+| **[PR #437](https://github.com/khasinski/parasite-eve-pc/pull/437)** | `src/main/boot/main.c` `mount_images:` C11 兼容修复 | 标签后紧接 `unsigned mounted_region = ~0u;`，Clang `-std=c11` 报错 | **高推荐** | **已提交（待审核）** · `fix/c11-mount-images-label`（`+1 / -1`） |
+| **[PR #438](https://github.com/khasinski/parasite-eve-pc/pull/438)** | 桌面端便携模式相对光盘路径解析与回写 | 上游 `main.c` 仅 `PE_PS5` 走 `Host_DataPath` | **高推荐** | **已提交（待审核）** · `fix/portable-relative-disc-paths`（`+244 / -25`，含 `welcome.h` 与 `test-host-settings` 单测） |
 | **PR #4** | Android 顶部 5 键栏 + 横竖屏切换 + 11 元素虚拟手柄拖拽/缩放编辑器 | 上游 `#397` 仅在连实体手柄时隐藏 Settings 按钮 | **中推荐** | 去除中文与署名，兼容 `#397` 后再提 |
 | **PR #5** | F1 / Escape 面板按需加载外部 CJK 回退字体 + UI 简体中文词条 | `pe_ui_raster.c` 已接 `pe_l10n_ui`，但缺 CJK 回退字体；`settings_overlay.h` 缺 UTF-8 解码与回退字体 | **需先讨论** | 先开 Issue 确认加载策略，再将原创词表转为 `mod/ui/<FNV1a>` |
 | **PR #6** | Android 免复制直读 APK 内 STORED CHD（`AAsset_openFileDescriptor64` + `funopen` + `DeleteLocalRef`） | 上游尚未支持 | **可选进阶** | 先开 Issue 询问上游是否需要内置盘支持 |
@@ -28,24 +28,29 @@
 
 ## 各候选项拆分细节
 
-### PR #1：Android 日版存档前缀与入口镜像过滤
-- **涉及文件**：`android/app/src/main/java/com/khasinski/parasiteeve/LauncherActivity.java`（及 `GameActivity.java` 的 `bundledAsset` 校验）。
+### PR #1 → 已提交：[PR #436](https://github.com/khasinski/parasite-eve-pc/pull/436)（Android 日版存档前缀）
+- **分支 / 状态**：`metalmouse2022-dev:fix/android-jp-saves` → `OPEN`（`MERGEABLE`，1 文件，`+5 / -4`）。
+- **涉及文件**：`android/app/src/main/java/com/khasinski/parasiteeve/LauncherActivity.java`。
+- **实际提交范围**：
+  - 抽出 `SAVE_NAME_PATTERN = "(?:BASLUS-00662|BISLPS-01230)000000[01][A-O]"`，替换单文件导入、ZIP 条目校验与导出扫描 3 处正则，并同步更新英文错误提示。
+  - 上游 `0.18` 的 `LauncherActivity.java` 原本就只以 `.cue` 列入口，未混入 `.bin` / `.chd` 或自动选盘改动，保持最小干净 diff。
+- **本地验证**：JDK 17 + `android-34/android.jar` 全量编译 app + SDL Java 源码通过；正则正反例 `4 accepted / 6 rejected`。
+
+### PR #2 → 已提交：[PR #437](https://github.com/khasinski/parasite-eve-pc/pull/437)（`mount_images:` C11 标签后声明修复）
+- **分支 / 状态**：`metalmouse2022-dev:fix/c11-mount-images-label` → `OPEN`（`MERGEABLE`，1 文件，`+1 / -1`）。
+- **涉及文件**：`src/main/boot/main.c`。
+- **核心改动**：在 `mount_images:` 后补空语句 `;`，与同文件 `images_ready:;` 一致，消除 Clang `-std=c11`（如 Android NDK r26）编译错误。
+- **本地验证**：NDK r26 Clang `-std=c11 -fsyntax-only` 复现最小用例（修复前 exit 1，修复后 exit 0）。
+
+### PR #3 → 已提交：[PR #438](https://github.com/khasinski/parasite-eve-pc/pull/438)（PC 便携模式相对光盘路径）
+- **分支 / 状态**：`metalmouse2022-dev:fix/portable-relative-disc-paths` → `OPEN`（`MERGEABLE`，3 文件，`+244 / -25`）。
+- **涉及文件**：`src/main/boot/main.c`、`src/main/boot/welcome.h`、`tests/original_input_rules.c`。
 - **核心改动**：
-  - 将存档名匹配正则由 `BASLUS-00662000000[01][A-O]` 扩展为 `(?:BASLUS-00662|BISLPS-01230)000000[01][A-O]`，支持日版底盘记忆卡的导入/导出/扫描。
-  - 从入口镜像判定 `isImageName` 中剔除 `.bin`（`.bin` 仅是 `.cue` 配套数据，不应直接作为 `--disc` / `--disc2` 入口）；文件夹导入流程仍保留接受 `.cue`/`.bin`/`.chd`。
-- **提 PR 注意**：同步更新英文提示文案，确保不混入中文或本地自动选盘改动。
-
-### PR #2：`mount_images:` C11 标签后声明修复
-- **涉及文件**：`src/main/boot/main.c`。
-- **核心改动**：在 `mount_images:` 后补空语句 `;`，消除 Clang `-std=c11`（如 Android NDK r26）编译错误（GCC 默认容忍该语法扩展，Clang 报错）。
-- **验证方式**：用 Clang `-std=c11` 编译 `main.c` 并跑通桌面/Android 构建。
-
-### PR #3：PC 便携模式相对路径与可选本地 `hd/` 探测
-- **涉及文件**：`src/main/boot/main.c`。
-- **核心改动**：桌面端增加 `Host_ExecutableDir()`、`Host_IsAbsolutePath()`、`Host_DataPath()`、`Host_PortablePath()`：
-  - 读取 `[discs]` 中非绝对路径时，按 `SDL_GetBasePath()`（可执行文件所在目录）解析，而非当前工作目录（CWD）。
-  - 保存配置时，若所选镜像位于程序目录下，则回写为相对路径，保证整个便携文件夹移动或改名后不失效。
-  - 可选拆分为独立提交：探测程序同级 `hd/manifest.json` 作为本地预览包，免除手动设环境变量。
+  - 新增 `Host_PortableRoot()`（处理 macOS `.app/Contents/` 与末尾分隔符）与 `host_portable_active` 标记（覆盖 `--portable`、`portable.txt` 与已有 `userdata/`）。
+  - 非 `PE_PS5` 下通过 `Host_ResolveDiscPath()` 优先按便携根解析相对 `[discs]` 路径，未命中则回退原路径以保持 CWD 相对命令行兼容。
+  - 在 `Host_ChooseDiscs()`、`Host_InstallImage()`、`main()` 与 `Host_WelcomeApplyDiscs()` 统一调用 `Host_FormatDiscPath()`，严格校验分隔符边界并兼容 Windows 斜杠/大小写；同时在 `tests/original_input_rules.c` 新增 `TestPortableDiscPaths()` 白盒单测。
+- **本地验证**：Windows MinGW GCC 16.2.0（`-DPE_MODS=OFF -DPE_DESKTOP_MOD_DOWNLOADS=OFF`）构建并运行 `ctest -R "^host-settings$"` 通过（1/1，2.21s）。
+- **说明**：可选本地 `hd/manifest.json` 自动探测未混入 PR #438，保持 PR 主题单一。
 
 ### PR #4：Android 顶部系统栏、横竖屏与虚拟手柄编辑器
 - **涉及文件**：`android/app/src/main/java/com/khasinski/parasiteeve/GameActivity.java`。

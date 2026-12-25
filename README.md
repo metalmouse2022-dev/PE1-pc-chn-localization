@@ -47,11 +47,11 @@
 
 以下结论已对照上游 [`khasinski/parasite-eve-pc`](https://github.com/khasinski/parasite-eve-pc) 最新 **`0.18`** `main` 分支核查，完整拆分建议与注意事项见 [`docs/UPSTREAM_PR_PLAN.md`](docs/UPSTREAM_PR_PLAN.md)：
 
-| 优先级 | 主题 | 与上游 `0.18` 现状 | 建议 |
+| 优先级 | 主题 | 与上游 `0.18` 现状 | 建议 / 状态 |
 |---|---|---|---|
-| **高** | Android 日版存档前缀（`BISLPS-01230`）+ 入口镜像排除 `.bin` | 上游仍仅认 `BASLUS-00662` | 独立小 PR（英文） |
-| **高** | `src/main/boot/main.c` `mount_images:` C11 兼容修复 | 上游标签后仍直接声明变量，Clang `-std=c11` 报错 | 独立 1 行修复 PR |
-| **高** | PC 便携模式相对路径解析/回写（+ 可选本地 `hd/` 探测） | 上游仅 `PE_PS5` 走 `Host_DataPath` | 独立 PR |
+| **高** | Android 日版存档前缀（`BISLPS-01230`） | 上游 `0.18` 仅匹配 `BASLUS-00662` | **已提交**：[PR #436](https://github.com/khasinski/parasite-eve-pc/pull/436)（`OPEN`） |
+| **高** | `src/main/boot/main.c` `mount_images:` C11 兼容修复 | 标签后紧接变量声明，Clang `-std=c11` 报错 | **已提交**：[PR #437](https://github.com/khasinski/parasite-eve-pc/pull/437)（`OPEN`） |
+| **高** | PC 便携模式相对路径解析/回写（`Host_PortableRoot`） | 上游仅 `PE_PS5` 走 `Host_DataPath` | **已提交**：[PR #438](https://github.com/khasinski/parasite-eve-pc/pull/438)（`OPEN`） |
 | **中** | Android 顶部 5 键栏 + 横竖屏切换 + 虚拟手柄拖拽布局编辑器 | 上游 `#397` 仅做了连手柄隐藏 Settings | 去除署名/中文、兼容 `#397` 后提 PR |
 | **待议** | F1 / Escape 面板按需加载外部 CJK 回退字体 + UI 中文词条 | `pe_ui_raster.c` 已接 `pe_l10n_ui`；缺 CJK 回退字体 | 不可带第三方 `.ttf`，需适配 `mod/ui/<FNV1a>` |
 | **可选** | Android `AAsset_openFileDescriptor64` + `funopen` 免复制直读 CHD | 上游尚未支持 | 先开 Issue 询问上游意愿 |
