@@ -1,0 +1,32 @@
+# 寄生前夜 1 PC 中文绿色版预设配置模板（放入 userdata/parasite-eve.toml）
+# 请确保同目录下存在空的 portable.txt，且程序已适配基于可执行文件目录解析相对路径。
+
+[graphics]
+internal_resolution = 2
+fullscreen = false
+aspect = true
+dither = true
+geometry_correction = true
+frame_interpolation = false
+antialiasing = true
+model_filtering = true
+widescreen = false
+vsync = 0
+
+[audio]
+volume = 100
+
+[game]
+speed = 2
+speed_toggle = false
+
+[controls]
+field_run_threshold = 85
+
+[discs]
+# 如使用 CUE/BIN，请将下方路径改为 discs/disc1.cue 与 discs/disc2.cue
+disc1 = "discs/disc1.chd"
+disc2 = "discs/disc2.chd"
+
+[mods]
+hd_backgrounds = false

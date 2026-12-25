@@ -1,0 +1,62 @@
+# Disc images & ROMs (never commit copyrighted game data)
+*.pbp
+*.PBP
+*.bin
+*.BIN
+*.cue
+*.CUE
+*.chd
+*.CHD
+*.iso
+*.ISO
+*.img
+*.IMG
+*.mdf
+*.mds
+
+# Fonts (supply your own open-source fonts locally)
+*.ttf
+*.otf
+*.ttc
+*.woff
+*.woff2
+
+# Binaries, packages & build outputs
+*.exe
+*.dll
+*.so
+*.apk
+*.aab
+*.obj
+*.o
+*.a
+build/
+build-*/
+dist/
+release/
+.cxx/
+.gradle/
+__pycache__/
+*.py[cod]
+*.log
+
+# Local secrets, signing keys & personal data
+*.p12
+*.pfx
+*.jks
+*.keystore
+.env
+.env.local
+userdata/memory-cards/
+*.mcr
+*.srm
+bu00/
+bu10/
+
+# HD texture packs & local test artifacts
+hd/
+backup/
+temp/
+tmp/
+.DS_Store
+Thumbs.db
