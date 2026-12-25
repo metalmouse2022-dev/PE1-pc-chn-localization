@@ -1,0 +1,1536 @@
+﻿Off	关
+On	开
+1x original	1x 原始
+2x experimental	2x 实验
+4x experimental	4x 实验
+6x experimental	6x 实验
+8x experimental	8x 实验
+Classic 4:3	经典 4:3
+Square pixels	方形像素
+Wide (experimental)	宽屏（实验）
+Widescreen	宽屏
+Original	原版
+Bilinear	双线性
+Unavailable (CPU)	不可用（CPU）
+30 Hz (original)	30 Hz（原始）
+60 Hz requested	60 Hz（已请求）
+Bypassed	已旁路
+Active	已启用
+Fallback	回退
+Strong (0 stops)	强（0 档）
+Balanced (1 stop)	均衡（1 档）
+Soft (2 stops)	柔和（2 档）
+HD pack requested	已请求高清包
+Original black	原版黑边
+Blurred backdrop	模糊背景
+Soft fill	柔和填充
+World key fill	世界光填充
+Always fullscreen	始终全屏
+Gentle	轻微
+Stronger	更强
+Block smoothing	块平滑
+Projected mesh	投影网格
+Original + blurred sides	原版 + 两侧模糊
+Fill screen (stretch)	填满屏幕（拉伸）
+Hybrid	混合
+New geometry	新几何
+Modern (Plex)	现代（Plex）
+Prepared for menu	菜单已备好
+Original fallback / waiting	原版回退 / 等待中
+Prepared for dialogue	对白已备好
+Original overlay	原版覆盖层
+Modern	现代
+Large	大
+Original bar	原版光标条
+Chevron	箭头
+Both	两者
+Menu appearance	菜单外观
+Previous native overlay or charcoal/teal styling. Text size and pointer are independent; the game's Triangle menu is unchanged.	沿用此前的原生覆盖层，或炭黑/青绿配色。文字大小与指针独立设置；游戏内三角菜单不受影响。
+Menu text	菜单文字
+Uses the existing licensed Plex font. Original restores the previous native row size; Large improves TV readability.	沿用现有已授权 Plex 字体。「原版」恢复此前的原生行高；「大」提升电视上的可读性。
+Focus pointer	焦点指针
+Select the previous native focus bar, a restrained chevron, or both. No game art is replaced.	可选原版焦点条、克制的箭头，或两者并用。不替换任何游戏美术。
+Auto	自动
+60 Hz (interpolated)	60 Hz（插值）
+CPU SCALE TEST v2	CPU 缩放测试 v2
+Experimental; rejected frames use original 1x. Ordered field HD at every scale. Unsupported frames use 1x; see logs.	实验性功能；被拒的帧沿用原始 1x。各缩放级别均按顺序做场景高清。不支持的帧用 1x，详见日志。
+Picture detail	画面细节
+Higher values increase image detail and GPU load.	数值越高，画面细节越多、GPU 负载越大。
+Fill the TV	填满电视
+On stretches gameplay to fill the TV. Off preserves the selected scene aspect. Genuine widescreen and movie stretch are separate.	开：拉伸游戏画面填满电视。关：保留所选场景比例。真宽屏与影片拉伸是各自独立的选项。
+Fullscreen	全屏
+This GPU option is unavailable on the CPU renderer.	CPU 渲染器不支持该 GPU 选项。
+Switch between windowed and fullscreen display.	在窗口与全屏显示之间切换。
+HD backgrounds	高清背景
+Native background replacements from your installed pack. Independent of character textures and filtering; original assets remain the fallback.	用已安装的包替换原生背景。与角色贴图和过滤相互独立；原始素材仍作回退。
+HD character textures	高清角色贴图
+Matched player and supported nonplayer images on original geometry. Unregistered, unsupported or ambiguous matches remain original; independent of backgrounds and filtering.	在原几何上替换匹配到的主角与受支持的非玩家图像。未注册、不支持或匹配不明的保持原样；独立于背景与过滤。
+Movie framing	影片构图
+Original proportions with blurred sides is the default. Fill screen stretches movies for comparison; gameplay framing is separate.	默认保留原始比例并在两侧做模糊。「填满屏幕」会拉伸影片以便对比；游戏画面构图是独立选项。
+Dialogue font	对白字体
+Optional Modern Plex for supported Latin dialogue. Original spacing/layout retained; requires 2x or above. Other game menus and unsupported glyphs remain original.	可选的现代 Plex 字体，用于受支持的拉丁文字对白。保留原间距与排版；需 2x 及以上。其他游戏菜单和不支持的字形保持原样。
+Dialogue font status	对白字体状态
+Updates as dialogue is drawn. Unsupported letters keep the original font; if the new font is not ready, the original remains.	随对白绘制更新。不支持的字母保留原字体；新字体未就绪时继续用原字体。
+Triangle menu font	三角菜单字体
+Plex lettering for supported Latin text in the game's Triangle menu. Keeps spacing and controls; modern letters use a grayscale base with the game's tint colours. Settings appearance is separate.	游戏内三角菜单中受支持的拉丁文字改用 Plex。保留间距与控件；现代字母用灰度底配合游戏原色调。设置界面外观是独立选项。
+Triangle font status	三角字体状态
+Only supported letters are replaced. The original font is used if the new font is not ready. Change the Settings menu's look in System.	只替换受支持的字母。新字体未就绪时使用原字体。设置菜单外观请在「系统」中更改。
+Show FPS	显示帧率
+Temporary display frame counter. Counts submitted TV frames, not game logic updates.	临时帧计数器。统计已提交到显示器的帧，而非游戏逻辑更新次数。
+Player shadow	主角阴影
+Experimental player-outline projection onto supported flat floors using a fixed light direction. Other actors, unsupported scenes and source/resource failures keep original shadows. No wall or stair occlusion.	实验性功能：按固定光照方向把主角轮廓投影到受支持的平地。其他角色、不支持的场景与资源错误仍用原阴影。不含墙面或楼梯遮挡。
+Particle lights	粒子光照
+Supported sparks/flame can light nearby actors. Original effects disables their contribution even when this switch is On. No shadows or ray tracing.	受支持的火花/火焰可照亮附近角色。「原版特效」即使此开关开启也会禁用其贡献。无阴影或光线追踪。
+Extra particle geometry	额外粒子几何
+Original disables extra meshes. Hybrid/New geometry affect only supported families; no gameplay or simulation speed changes.	「原版」禁用额外网格。混合/新几何仅影响受支持的族；不改变游戏或模拟速度。
+Movie cleanup	影片净化
+Optional smoothing for decoded movies. Block smoothing reduces compression seams but can soften detail; no added detail or frames. Original is unfiltered; failures keep it.	可选：对解码后的影片做平滑。块平滑能减轻压缩接缝，但可能让细节变软；不增加细节或帧。「原版」不做过滤；出错时保持原版。
+FSR1 spatial upscale	FSR1 空间放大
+Optional EASU + RCAS before UI. Original fallback on errors or downscale; not frame generation.	可选：在 UI 之前做 EASU + RCAS。出错或缩小画面时回退原版；不是帧生成。
+FSR1 status	FSR1 状态
+Last frame: active, bypassed for downscaling, or original fallback after an error. Read only.	上一帧：已启用、因缩小而旁路，或出错后回退原版。只读。
+FSR1 sharpness	FSR1 锐度
+RCAS strength; only active when FSR1 succeeds. Lower stops sharpen more.	RCAS 强度；仅在 FSR1 成功时生效。数值越低锐化越强。
+Model fill lighting	模型补光
+Colour-only fill for lit 3D models and props as they update. World key uses original normals. No reflections or geometry smoothing.	对受光的 3D 模型与道具做纯色补光，随其更新。世界光使用原始法线。不含反射或几何平滑。
+Gameplay display	游戏显示
+Requests smoother presentation. Game timing stays original. Extra GPU memory; allocation failure keeps original presentation while retaining your request. The FPS counter reports actual submitted frames.	请求更平滑的画面呈现。游戏时序保持原版。会占用额外显存；分配失败则保持原呈现，同时保留你的请求。帧率计数显示实际提交的帧数。
+Dynamic lighting	动态光照
+Upstream smooth directional lighting on characters and monsters. Separate from experimental model fill.	上游实现的角色与怪物平滑定向光照。与实验性的模型补光相互独立。
+Effect geometry	特效几何
+Upstream subpixel precision for original spell and particle geometry; does not replace sprites with models.	上游对原法术与粒子几何使用亚像素精度；不会用模型替换 sprite。
+Scene framing	场景构图
+Classic 4:3 or square pixels preserve the original scene shape when Force wide gameplay is Off. Widescreen requests available extra room imagery; no missing side art is invented.	关闭「强制宽屏游戏」时，经典 4:3 或方形像素都会保留原始场景形状。宽屏只请求可用的额外房间图像；不会凭空补出侧边美术。
+Aspect ratio	画面比例
+Classic 4:3 matches the PlayStation. Wide draws extra room geometry, with bars at room edges. Native0.8 HD side art covers limited rooms. Unsupported frames use classic output.	经典 4:3 与 PlayStation 一致。宽屏会绘制额外房间几何，房间边缘留黑边。原生 0.8 高清侧边图仅覆盖少数房间。不支持的帧用经典输出。
+Dithering	抖动
+PlayStation 15-bit color dithering on shaded polygons.	PlayStation 15 位色抖动，作用于着色多边形。
+Geometry correction	几何校正
+Antialiasing	抗锯齿
+Model textures	模型贴图
+Smoother edges: twice each axis, four samples per pixel. Uses more GPU time and memory.	更平滑的边缘：每轴两次、每像素四采样。占用更多 GPU 时间与显存。
+Model filtering	模型过滤
+Bilinear filtering of the original 3D texture; separate from HD player replacements.	对原始 3D 贴图做双线性过滤；与高清主角替换相互独立。
+Subpixel vertex precision and perspective-correct 3D textures.	亚像素顶点精度与透视正确的 3D 贴图。
+Bilinear filtering for 3D models; backgrounds and text keep original sampling.	3D 模型使用双线性过滤；背景与文字保持原采样。
+Interpolate models and scrolling between original game frames. Game speed and input timing stay original.	在原始游戏帧之间插值模型与滚动。游戏速度与输入时序保持原版。
+Smooth 3D directional lighting on characters and monsters.	角色与怪物使用平滑的 3D 定向光照。
+Subpixel vertex precision for spell and particle effects.	法术与粒子特效使用亚像素顶点精度。
+VSync	垂直同步
+Auto uses display sync at 60 Hz and the frame limiter otherwise. On always syncs to the display; Off may tear. Game speed is unchanged.	自动：60 Hz 时使用显示同步，其余用帧限制器。开：始终同步到显示；关：可能撕裂。游戏速度不变。
+Master volume	主音量
+Overall SPU music, voice and sound effect volume.	SPU 音乐、语音与音效的总音量。
+Classic	经典
+Presentation	呈现
+Modern remembers your custom visual choices. Classic uses original presentation with required rendering corrections. Gameplay mods, cheats, controls, audio and saves are unaffected.	「现代」会记住你自定义的画面选项；「经典」使用原版呈现并附加必要的渲染校正。游戏模组、作弊、操作、音频与存档均不受影响。
+Experience	体验
+Mods	模组
+Cheats	作弊
+Save states	即时存档
+Advanced	高级
+Controls	操作
+System	系统
+Graphics	画面
+Audio	声音
+Discs	光盘
+PARASITE EVE	寄生前夜
+SETTINGS	设置
+GAME PAUSED	游戏已暂停
+Settings	设置
+ON	开
+OFF	关
+Fast forward	快进
+On; Original effects	开；原版特效
+Left trigger	左扳机
+Right trigger	右扳机
+Unbound	未绑定
+Advanced picture settings	高级画面设置
+Open	打开
+Controller	手柄
+Keyboard	键盘
+Input device	输入设备
+Field run threshold	场景奔跑阈值
+Fast-forward button	快进键
+Toggle	切换
+Hold	按住
+Press key or button...	请按键或手柄按钮…
+GPU HD backgrounds	GPU 高清背景
+Local background pack	本地背景包
+Download / update	下载 / 更新
+Stretch movies	拉伸影片
+Cheats / assists	作弊 / 辅助
+3D effects (experimental)	3D 特效（实验）
+Title HD	标题高清
+CPU field HD (experimental)	CPU 场景高清（实验）
+Field pack directory	场景包目录
+Background pack	背景包
+Integrity check	完整性检查
+Mods menu	模组菜单
+Open menu	打开菜单
+Hybrid geometry	混合几何
+Off (aspect + blur)	关（保比例 + 模糊）
+Launcher tools	启动器工具
+Close game	关闭游戏
+Setup wizard	设置向导
+Run again	再次运行
+Import saves	导入存档
+Choose file...	选择文件…
+Save history	存档历史
+Export card	导出记忆卡
+Disc %d	光盘 %d
+Mounted	已挂载
+Select image...	选择镜像…
+Quit game	退出游戏
+Back	返回
+Resume game	继续游戏
+PRESS ENTER	按回车
+Downloading / verifying: %d%%	下载 / 校验：%d%%
+Local pack: %s	本地包：%s
+found (atlas checks on use)	已找到（使用时校验图集）
+not found	未找到
+Installed version: %s	已安装版本：%s
+local preview	本地预览
+none	无
+Adjust individual picture choices. Changes become part of your remembered Modern presentation; gameplay and audio preferences are unchanged.	调整各项画面选项。改动会并入你记住的「现代」呈现；游戏与音频偏好不变。
+Resume the game with your current settings.	用当前设置继续游戏。
+Return to Experience; your picture choices are kept.	返回「体验」；画面选择会保留。
+Return to the parent page, or resume from a category root. Choices are kept.	返回上级页面；从分类根返回则继续游戏。选择会保留。
+Back to the game; current choices are kept, like Circle.	回到游戏；当前选择会保留，等同于 ○。
+Quit the game. Save normal progress before leaving.	退出游戏。离开前请先正常保存进度。
+Supported spark/debris meshes. Hybrid also accents Program109 flames. Unsupported or rejected effects retain originals; not universal fire or smoke.	受支持的火花/碎片网格。混合模式还会强调 Program109 的火焰。不支持或被拒的特效保持原样；不覆盖所有火焰或烟雾。
+Open cheats and assists. Circle goes back to mod pages, including Manage mods. Master changes need a game restart.	打开作弊与辅助。○ 返回模组页面（含「管理模组」）。主开关改动需重启游戏。
+Press a key or controller button to bind. Esc cancels.	按键或手柄按钮进行绑定。Esc 取消。
+On fills the TV. Off keeps the original movie aspect with blurred borders. Applies to both original video formats.	开：填满电视。关：保留原始影片比例并加模糊边框。两种原始视频格式都适用。
+Open the Mods menu (F1, Guide or the Mods button) to turn mods on or off and set their options.	打开模组菜单（F1、Guide 或模组键），可开关模组并设置其选项。
+Start the game with these settings. Esc or the Settings button changes them later.	以这些设置开始游戏。之后可用 Esc 或设置键更改。
+Return to the game.	返回游戏。
+Close the game.	关闭游戏。
+CPU geometry requested %ux; last prepared frame %ux. Experimental; rejected epochs use canonical 1x. Geometry overrides field HD.	请求 CPU 几何 %ux；上次准备好的帧 %ux。实验性；被拒的世代使用规范 1x。几何会覆盖场景高清。
+Choose whether to inspect and rebind keyboard or controller inputs.	选择是否查看并重新绑定键盘或手柄输入。
+Left-stick deflection needed to run in the field. Lower values start running sooner.	在场景中奔跑所需的左摇杆偏移量。数值越低越早起跑。
+No fast-forward button assigned. Enter/South: choose a binding. Left/Right adjusts speed.	未分配快进键。Enter/下键：选择绑定。左/右调整速度。
+Press to speed up, again for normal. Left/Right adjusts speed. Enter/South binds; Del/West unbinds.	按下加速，再按恢复正常。左/右调整速度。Enter/下键绑定；Del/西键解绑。
+Hold to speed up. Left/Right adjusts speed. Enter/South binds; Del/West unbinds.	按住加速。左/右调整速度。Enter/下键绑定；Del/西键解绑。
+Hold: fast while the speed button is held. Toggle: each press switches it on or off.	按住：按住速度键时快进。切换：每次按下切换开/关。
+Capture a screenshot with note & background ID. Enter/South binds; Del/West unbinds.	截图并附加备注与背景 ID。Enter/下键绑定；Del/西键解绑。
+Open this menu: hold both together (one if the other is unbound). Esc always works.	同时按住两个键打开本菜单（另一键未绑定时按一个即可）。Esc 始终有效。
+Open or close the Mods menu, like F1 or the Guide button. Del/West unbinds.	打开或关闭模组菜单，等同 F1 或 Guide 键。Del/西键解绑。
+Press Enter or South button to rebind. Duplicate bindings swap automatically.	按 Enter 或下键重新绑定。重复绑定会自动互换。
+Restart the game into setup: storage, discs, settings and mods.	重启游戏进入设置向导：存储、光盘、设置与模组。
+Copy saves from an emulator memory card (.mcd, .mcr, .srm, .gme, .mcs). Nothing is replaced; every import can be undone.	从模拟器记忆卡（.mcd、.mcr、.srm、.gme、.mcs）复制存档。不会覆盖任何内容；每次导入都可撤销。
+Write a card as a .mcd memory card file that emulators read. Left/Right picks the card; Enter chooses where to save it.	把记忆卡写成模拟器可读的 .mcd 文件。左/右选择卡片；Enter 选择保存位置。
+Earlier copies of each save slot, kept when the game saves over them, and every import. Put an old save back or undo an import.	各存档位的早期副本（游戏覆盖保存时保留），以及每次导入记录。可放回旧存档或撤销导入。
+This disc image is validated and mounted.	该光盘镜像已通过校验并已挂载。
+Press Enter to select a Parasite Eve (USA) CUE or BIN disc image.	按 Enter 选择寄生前夜（美版）的 CUE 或 BIN 光盘镜像。
+Enter / click activate   PgUp/PgDn page   Esc resume	Enter / 点击 激活   PgUp/PgDn 翻页   Esc 继续
+Up/Down select   Left/Right change   PgUp/PgDn page   Esc resume	上/下选择   左/右更改   PgUp/PgDn 翻页   Esc 继续
+D-pad / left stick select   Left/right change   Cross confirm   L1/R1 tabs   Circle back	十字键 / 左摇杆选择   左/右更改   × 确认   L1/R1 切页   ○ 返回
+Yes	是
+No	否
+SKIP CUTSCENE	跳过过场动画
+MOVIE PAUSED	影片已暂停
+Do you want to skip the cutscene?	要跳过这段过场动画吗？
+UP/DOWN SELECT   ENTER CONFIRM   ESC KEEP WATCHING	上/下选择   回车确认   Esc 继续观看
+Skip cutscene	跳过过场动画
+Up/Down select   Enter confirm   Esc keep watching	上/下选择   回车确认   Esc 继续观看
+None	无
+Background hallucination	背景臆造
+Lighting / tint issue	光照 / 色调异常
+Widescreen seam / edge	宽屏接缝 / 边缘
+Depth / mask layering	深度 / 遮罩分层
+Missing / wrong tile	缺块 / 错块
+Geometry / alignment	几何 / 对齐
+Space	空格
+Bksp	退格
+Clear	清除
+Done	完成
+SAVE SCREENSHOT	保存截图
+Background ID: none	背景 ID：无
+Save screenshot	保存截图
+Issue tag	问题标签
+Note	备注
+Type or press Enter / South for keyboard...	输入文字，或按 Enter / 下键调出键盘…
+Not configured	未配置
+Auto-upload	自动上传
+Save & upload screenshot	保存并上传截图
+Cancel	取消
+D-pad select key   South/Enter type   West Bksp   North Space   Start Done	十字键选键   下/Enter 输入   西键 退格   上键 空格   Start 完成
+Type note or press South/Enter on Note for controller keyboard. Start saves.	输入备注，或在下「备注」上按下/Enter 调出手柄键盘。Start 保存。
+Up/Down select   Left/Right change   Start/Enter save   Esc/East cancel	上/下选择   左/右更改   Start/Enter 保存   Esc/东键 取消
+Native menu raster allocation failed at bounded minimum	原生菜单光栅分配失败（已达最小上限）
+Display %.1f FPS	显示 %.1f FPS
+Display FPS: measuring	显示帧率：测量中
+Playtest assists	试玩辅助
+Community projects	社区项目
+Presentation packs	呈现素材包
+Character texture pack	角色贴图包
+Unavailable	不可用
+Back to parent page	返回上级页面
+Personal / playtest cheats	个人 / 试玩作弊
+Community project options	社区项目选项
+Gameplay mod activation	游戏模组启用
+Presentation asset packs	呈现素材包
+HD Backgrounds	高清背景
+Character textures status	角色贴图状态
+Choose character texture folder	选择角色贴图文件夹
+Reload character textures	重新加载角色贴图
+Game tools not initialized	游戏工具尚未初始化
+Select USB folder	选择 USB 文件夹
+Validate and reload	校验并重新加载
+Previous page	上一页
+Start the game first	请先开始游戏
+Open page	打开页面
+ (inactive)	（未启用）
+Character image folder: %s. %s. Geometry correction is required for Modern; native HD backgrounds remain separate.	角色图像文件夹：%s。%s。现代模式需要几何校正；原生高清背景仍是独立选项。
+This entry is not available.	此项不可用。
+%s Enable it in Mods > Gameplay mod activation and restart. %s	%s 请在「模组 > 游戏模组启用」中启用并重启。%s
+Unavailable this run.	本次运行不可用。
+Saved choices apply when this mod runs.	保存的选择在该模组运行时生效。
+Registered game control.	已注册的游戏控制项。
+Return one level; the previous selection and scroll position are remembered.	返回上一级；上次的选择与滚动位置会被记住。
+Your personal Playtest assists and every registered nested control. Saved choices remain editable when inactive; live actions retain their original activation rules.	你的个人试玩辅助及所有已注册的嵌套控制项。未启用时已保存的选择仍可编辑；实时操作仍遵循原激活规则。
+The complete original community-project hierarchy, including its nested cheats, tuning and editors. No three-option replacement list.	完整的原始社区项目层级，含嵌套作弊、调参与编辑器。不是三选一的替换列表。
+Start-up activation and dependencies for all gameplay mods. Now and next-launch status are separate; activation changes require restarting.	所有游戏模组的启动启用与依赖。当前状态与下次启动状态分开；启用改动需重启。
+Independent background and character image packs. These are optional; original assets remain the fallback.	独立的背景与角色图像包。均为可选；原始素材仍作回退。
+Folder: %s. %s. Replaces supported character textures, not mesh geometry. Backgrounds remain independent.	文件夹：%s。%s。替换受支持的角色贴图，而非网格几何。背景保持独立。
+Choose a prepared native character-texture folder on USB. Every image is checked before switching. No multi-GB emulator download, no pack files written; backgrounds and the HD models switch stay independent.	选择 USB 上准备好的原生角色贴图文件夹。切换前会校验每张图。不会下载数 GB 的模拟器数据，也不写出包文件；背景与高清模型开关保持独立。
+Recheck the current character pack and reload its index after GPU reads finish. Previous pack stays on failure. Successful reload invalidates older checkpoints; it does not enable HD models or prove a visible match.	GPU 读取结束后重新检查当前角色包并重载索引。失败时保留原包。成功重载会使旧检查点失效；不代表已启用高清模型或已确认可见匹配。
+The original mod registry is populated when the game initializes. No controls have been replaced by a preset list.	游戏初始化时会填充原始模组注册表。没有控件被预设列表替换。
+Open all registered controls on this page. Existing values, activation rules and saved settings are retained.	打开本页所有已注册控制项。已有的值、激活规则与已保存设置都会保留。
+SAVE HISTORY	存档历史
+IMPORT SAVES	导入存档
+Newest first	最新在前
+%d earlier save%s kept (the last %d per slot) · %d import%s and restore%s	保留 %d 个早期存档%s（每槽最后 %d 个）· %d 次导入%s与还原%s
+Choose a memory card or save in the window that opened.	在打开的窗口中选择记忆卡或存档。
+No file chosen.	未选择文件。
+Put saves on	放入存档到
+Import %d save%s	导入 %d 个存档%s
+Import	导入
+Undo this import	撤销此次导入
+Import another file...	导入另一个文件…
+Choose a file...	选择文件…
+Close	关闭
+Drop a memory card or save on the game window, or choose one.	把记忆卡或存档拖到游戏窗口，或选择文件。
+Up/Down move   Enter tick   Left/Right card   Start import   Esc cancel	上/下移动   回车勾选   左/右换卡   Start 导入   Esc 取消
+Up/Down move   Enter restore or undo   Esc close	上/下移动   回车还原或撤销   Esc 关闭
+Up/Down move   Enter choose   Esc close	上/下移动   回车选择   Esc 关闭
+Not installed	未安装
+Installed version: none	已安装版本：无
+Not found	未找到
+Downloaded	已下载
+Built in	内置
+Verify files	校验文件
+Local preview: integrity checks are disabled.	本地预览：已跳过完整性校验。
+Installed version: local preview	已安装版本：本地预览
+Local preview	本地预览
+Language	语言
+Font	字体
+PE Enhancements	PE 强化
+Quick save	快速存档
+Warp	传送
+Phone Calls	电话
+Randomizer	随机化
+RE rooms	RE 房间
+Manage mods	管理模组
+MODS	模组
+FONT	字体
+Up/Down select   %s%s%s   F1 close	上/下选择   %s%s%s   F1 关闭
+Esc close	Esc 关闭
+Esc back	Esc 返回
+Enter open	回车打开
+Enter run	回车执行
+Left/Right change	左/右更改
+0-9 type   Left/Right digit   Up/Down change   Enter done   Esc cancel	0-9 输入   左/右换位   上/下调整   回车确定   Esc 取消
+Enter edit   C copy   Ctrl+V paste	回车编辑   C 复制   Ctrl+V 粘贴
+Up/Down select   Enter choose	上/下选择   回车选择
+Play with the game's text from a language pack.	使用语言包中的游戏文本。
+Original is the game's own; the others come from mods/fonts.	「原版」用游戏自带字体；其余来自 mods/fonts/。
+Off: turn it on in Manage mods, then restart. Preview an imported room with Aya. RE2 views use their original camera.	关闭状态：请到「管理模组」打开并重启。可用 Aya 预览导入的房间；RE2 视角沿用原版相机。
+Mutations	变异
+Load a game first	请先载入游戏
+Result	结果
+Music	音乐
+Not enough Junk	垃圾不足
+Rooms	房间
+Sounds	音效
+Junk	垃圾
+Custom	自定义
+Bag full	背包已满
+Status	状态
+Dismantle	拆解
+Discard junk	丢弃垃圾
+Normal	普通
+Build by hand	手动构建
+Slow	慢
+Model	模型
+Sound	声音
+Enabled	启用
+Junk economy is off	垃圾经济已关闭
+Your Junk	你的垃圾
+Will you save your progress?	要保存进度吗？
+Panacea	万灵药
+Vanilla	原版
+No weapons or armor owned	没有武器或护甲
+Change costumes outside battle	战斗外更换服装
+Enhanced	强化
+Empty	空
+Confuse	混乱
+Song	歌曲
+Remove effect	移除效果
+Item	物品
+Challenges	挑战
+On now	当前开启
+Other	其他
+Area	区域
+Smoke Grenade	烟雾弹
+From	来自
+Source game	来源游戏
+Combine	合成
+Already unlocked	已解锁
+Hold equipment	持有装备
+No weapon	无武器
+Common effects	常见效果
+Maps	地图
+Quickstep	快速步
+Detox	解毒
+Medic	医疗
+Barrier	屏障
+Scan	扫描
+Haste	加速
+Preraise	预复活
+Liberate	解放
+All mods	全部模组
+Run	奔跑
+Animation	动画
+Paused	已暂停
+Playing	播放中
+Balanced	均衡
+Poison	中毒
+Fortitude	坚毅
+Attack	攻击
+Range	射程
+Bullets	子弹
+Defense	防御
+Ask after saving	存档后询问
+Ask without saving too	未存档也询问
+Call tone	来电音
+Crossover calls	联动通话
+Phone sounds	电话音效
+Forget heard calls	忘记听过的通话
+Last phone	上次电话
+Call updates	通话更新
+Call log	通话记录
+Writing calls	编写通话
+Phones	电话机
+Calls	通话
+Always call	总是拨打
+Always run	总是奔跑
+Analog run threshold	摇杆奔跑阈值
+Bag	背包
+Bag sort	背包排序
+Armor	护甲
+Attack All	全体攻击
+Attack Down	攻击下降
+Attack Up	攻击上升
+Auto Cure	自动治疗
+Auto Medicine	自动用药
+Bestiary	图鉴
+Bonus BP	额外 BP
+Buy	购买
+Bundles	礼包
+Mixed	混合
+Up to date	已是最新
+none yet	尚无
+MOD OFF	模组已关
+MOD ON	模组已开
+Stay on the line?	要继续通话吗？
+Nothing here yet.	这里还没有内容。
+Open this page.	打开此页面。
+No first	先选否
+no question	不再询问
+On now, next start off	当前开启，下次关闭
+Off now, next start on	当前关闭，下次开启
+Active Casts	活动施法
+Add a folder	添加文件夹
+Add a kill	增加击杀
+Add a translation	添加翻译
+Added folders	已添加文件夹
+Added rewards	已获奖励
+All styles	全部风格
+Apply BP preset	应用 BP 预设
+Apply BP settings	应用 BP 设置
+Apply playstyle	应用玩法
+Ask now	现在询问
+Auto Medicine order	自动用药顺序
+Automatic import	自动导入
+Battle Junk cap	战斗垃圾上限
+Battle frequency	战斗频率
+Battle start speed	战斗开场速度
+Battle state	战斗状态
+Battles won	已胜战斗
+Benefit	收益
+Bonus per hit avoided (%)	每次闪避加成 (%)
+Boss Junk cap	Boss 垃圾上限
+Build all disc skins	构建全部光盘皮肤
+Bundles redeemed	已兑换礼包
+Buy / wear	购买 / 穿上
+Buy Smoke Grenade	购买烟雾弹
+Buy next tier	购买下一阶
+Camera view	镜头视角
+Carryover details	继承详情
+Changes	变更
+Cheats used	已用作弊
+Check calls	检查通话
+Choose BP preset	选择 BP 预设
+Choose playstyle	选择玩法
+Clear all	全部清除
+Clear all NEW	清除全部 NEW
+Clear catalog	清空目录
+Cleared	已通关
+Combat preset	战斗预设
+Combat speed	战斗速度
+Combine in item menu	在道具菜单合成
+Cost	花费
+Costume	服装
+Costume unlock rules	服装解锁规则
+Creature	生物
+Current BP preset	当前 BP 预设
+Current playstyle	当前玩法
+DPS turn clock	DPS 回合计时
+Debug	调试
+Details	详情
+Difficulty	难度
+Disable behavior	禁用行为
+Disc images folder	光盘镜像文件夹
+Discard dismantles	丢弃即拆解
+Drop	掉落
+Duper Junk chance %	复制垃圾几率 %
+Duper Junk value	复制垃圾价值
+EX Chrysler rewards	EX 克莱斯勒奖励
+EX Game carryover	EX 游戏继承
+EX Intensity	EX 强度
+EX Liberate scaling	EX 解放缩放
+EX high-DEF weapon parity	EX 高防武器平衡
+EXP per Junk	每份垃圾 EXP
+Economy mod guarantee	经济模组保底
+Economy mod price %	经济模组价格 %
+Effect	效果
+Elements	元素
+Empty steal Junk	空手偷取垃圾
+Empty steal amount	空手偷取数量
+Enhanced's held rare	强化者持有的稀有
+Fight	战斗
+Fill bag stacks	填满背包堆叠
+Folder	文件夹
+Foreground masks	前景遮罩
+Forget added folders	忘记已添加文件夹
+Give 100 Junk	给予 100 垃圾
+Give 1000 Junk	给予 1000 垃圾
+Give test armor	给予测试护甲
+Give test gun	给予测试枪械
+Gives	给予
+God mode	上帝模式
+Goods	商品
+Group	分组
+Guide details	指南详情
+Half bar costs less ATB; shooting powers still cost a full bar.	半条 ATB 消耗更少；射击类能力仍需整条。
+Heard call	已听通话
+Heartbeat	心跳
+Hold to skip dialogue	长按跳过对话
+Hotkeys	快捷键
+How many	数量
+Imported enemy	导入的敌人
+Imported status	导入状态
+In use	使用中
+Inactive investments	未投入
+Indicators	指示器
+Infinite ammo and PE	无限弹药与 PE
+Info	信息
+Ingredients	材料
+Install	安装
+Instant swap (experimental)	即时切换（实验性）
+Intensity	强度
+Inventory tips	背包提示
+Junk counter	垃圾计数
+Junk economy	垃圾经济
+Junk floor	垃圾下限
+Junk per battle	每战垃圾
+Junk per boss	每 Boss 垃圾
+Key	键
+Key item pocket	关键道具袋
+Kill progress popups	击杀进度弹窗
+Knockouts	击倒
+Last fight	上次战斗
+Last scan	上次扫描
+Learn all PE powers	学会全部 PE 能力
+Load	载入
+Lock all costumes	锁定全部服装
+Log scene starts	记录场景开始
+Lowered mid-run	中途降低
+Make all NEW	全部标为 NEW
+Map	地图
+Mark creature NEW	标记生物为 NEW
+Mod Permit guarantee	模组许可证保底
+Mod price common	模组价格 普通
+Mod price mid	模组价格 中级
+Mod price premium	模组价格 高级
+Next tier	下一阶
+Nightmare	噩梦
+No HP loss (battle)	不掉 HP（战斗）
+No random battles	无随机战斗
+No-hit bonus %	无伤加成 %
+Normal Junk goes to	普通垃圾归于
+Now	当前
+Open calls folder	打开通话文件夹
+Open the folder	打开文件夹
+Other changes	其他变更
+PE Mastery	PE 精通
+Pack	包
+Paid respec	付费重置
+Payment chance %	支付几率 %
+Phone calls	电话
+Play it now	立即播放
+Playstyle guide	玩法指南
+Playthrough	周目
+Pocketed keys	已收起的钥匙
+Preview fallen saves	预览堕落存档
+Preview quality	预览质量
+Price	价格
+Progress	进度
+Purist	纯净
+QoL	便利
+Quick Send	快速发送
+Quick hand-in	快速交付
+Random seed	随机种子
+Randomize enemies	随机化敌人
+Randomize new games	随机化新游戏
+Rare base %	稀有基础 %
+Rare chance %	稀有几率 %
+Rare drop within	稀有掉落范围
+Rare guarantee	稀有保底
+Rare step %	稀有步进 %
+Rebuild	重构
+Rebuild markup %	重构加价 %
+Rebuild selected skin	重构所选皮肤
+Recipe	配方
+Refill HP while alive	存活时回复 HP
+Refresh the list	刷新列表
+Refund menu	退款菜单
+Reload calls	重载通话
+Remove	移除
+Repeat interact	重复交互
+Replaces	替换
+Replay call	重放通话
+Reset Bestiary	重置图鉴
+Reset collection	重置收藏
+Reset creature	重置生物
+Reset wardrobe	重置衣橱
+Resistance	抗性
+Restore PE powers	恢复 PE 能力
+Revive price	复活价格
+Revive price (EX Game)	复活价格（EX 游戏）
+Room	房间
+Room's enemies	房间敌人
+Rules	规则
+Run speed	奔跑速度
+Save	保存
+Say hello	打招呼
+Scan again	再次扫描
+Scope	范围
+Seed	种子
+Set Junk	设置垃圾
+Settings scope	设置范围
+Shop price %	商店价格 %
+Shop prices	商店价格
+Show	显示
+Show it here	在此显示
+Slot	槽位
+Sound Cues	音效提示
+Spare Club	备用棍棒
+Speed (does nothing)	速度（无效果）
+Stacked copies	堆叠份数
+Stacked items	堆叠道具
+Start fight	开始战斗
+Start three-Plant fight	开始三体植物战
+Steal	偷取
+Stop showing it	不再显示
+Style	风格
+Super Junk chance %	超级垃圾几率 %
+Super Junk value	超级垃圾价值
+Take out Junk	取出垃圾
+Test creature	测试生物
+Test state	测试状态
+This game	本局
+This slot	本槽位
+Time	时间
+Tool price cap	工具价格上限
+Tool price start	工具价格初始
+Tool price step	工具价格步进
+Tools bought	已购工具
+Tradeoff	取舍
+Try call	试打通话
+Unlock all Bestiary	解锁全部图鉴
+Unlock all costumes	解锁全部服装
+Unlock all effects	解锁全部效果
+Unlock next tier	解锁下一阶
+Upgrade call files	升级通话文件
+Upgrade menu	升级菜单
+Used this run	本局已用
+Visible field weapons	显示场景武器
+Walk speed	行走速度
+Warner helps out	华纳来帮忙
+Warnings	警告
+Warp to	传送到
+Wayne hand-in	韦恩交付
+Wayne junk refund	韦恩垃圾退款
+Weapon power (DPS)	武器威力（DPS）
+Wear default outfit	穿默认服装
+Win this battle	赢得本场战斗
+Windup marker	蓄力标记
+Write report	写报告
+Zero table-based PE cost	零列表 PE 消耗
+15 Junk before difficulty and Bargain discounts.	在难度与砍价折扣之前为 15 垃圾。
+A cheat or playtest assist while a challenge was on.	挑战开启期间使用了作弊或试玩辅助。
+A gun or armor you aren't wearing.	未装备的枪械或护甲。
+A medicine with its partner in Aya's bag gets a Combine action.	药品与其搭档同在 Aya 背包时，可用「合成」操作。
+A rare drop that didn't fit waits for Enhanced. It isn't lost or paid here.	放不下的稀有掉落会留给「强化者」，不会丢失，也不在此结算。
+A saved choice row.	已保存的选项行。
+A story checkpoint. Warping sets the story to that point.	剧情检查点。传送会把剧情设到该点。
+A turn after an attack at Active Time 1, measured in battle.	在战斗中计算，攻击后 Active Time 1 的一回合。
+Added for each battle without one.	每场缺少它的战斗追加。
+Added per Tool bought.	每购买一件工具追加。
+Added to the payment for each hit under 4.	每次 4 以下的连击追加到报酬。
+Advice only. Changes no rules or purchases.	仅作提示，不改变规则或购买。
+All, met only, or not complete.	全部、仅已达成、或未完成。
+Allow EX & Chrysler enemies to channel telegraphed abilities (Mitochondrial Lance, Resonant Guard, Forked Lance, Inward Bloom).	允许 EX 与克莱斯勒敌人施放有预警的能力（线粒体长枪、共鸣护盾、叉行长枪、内向绽放）。
+Also ask after using a phone without saving (No to saving, or backing out of the save screen).	未存档使用电话后也询问（存档选「否」或退出存档界面）。
+An imported room (F1 > Import scans them).	导入的房间（F1 > 导入 会扫描）。
+Applied profile rules, separate from the pending selection.	已应用的配置规则，与待定选择分开。
+Applies when an EX Game starts; a New Game always starts fresh. Gear follows the game's own rules.	EX 游戏开始时生效；新游戏总是从头开始。装备遵循游戏自身规则。
+Apply Original or Enhanced to enabled combat modules; edit settings for Custom.	对已启用的战斗模组应用「原版」或「强化」；「自定义」需自行编辑设置。
+At the next free field moment, without saving: the call chosen above.	下次场景空闲时且不存档：拨打上方选定的通话。
+Auto remembers the game's Sort. Moving items manually switches it off.	自动记住游戏的排序方式；手动移动道具会关闭它。
+Award +1/+2/+3 Bonus Points (capped per battle) when defeating mutated enemies.	击败变异敌人时给予 +1/+2/+3 奖励点（每场战斗有上限）。
+Aya's HP stays at its maximum.	Aya 的 HP 始终保持最大值。
+Aya's walk to her spot as a fight opens.	战斗开始时 Aya 走到站位的动作。
+Back to the clothes the story gives.	恢复剧情给定的服装。
+Back to the powers learned before Learn all PE powers.	回到「学会全部 PE 能力」之前已学的能力。
+Bag keeps Junk as items. Extra income and redemption need Counter.	背包把垃圾存为道具；额外收益与兑换需要「柜台」。
+Balanced: readable waves. Aggressive: faster, wider pincers. Relentless: EX-tuned high pressure.	均衡：波次节奏清晰。进攻：更快、更宽的包夹。无情：按 EX 调校的高压。
+Base price level. Bargain still applies on top.	基础价格档位；砍价仍会在其上生效。
+Battle EXP for each extra Junk.	每份额外垃圾的战斗 EXP。
+Battles until a rare drop is certain.	多少场战斗后稀有掉落必定出现。
+Battles won with a challenge on.	开启挑战时赢下的战斗数。
+Bestiary totals.	图鉴统计。
+Blocks enemy/contact/poison HP loss in battle. Script death, self-costs and outside battle stay original.	战斗中阻止敌方攻击/接触/中毒的 HP 损失。剧情死亡、自耗与战斗外仍按原版。
+Boost Liberate DEF pierce (40%) and damage (+60%) in EX/Chrysler (Energy Shot unchanged).	在 EX/克莱斯勒中提升「解放」的破防（40%）与伤害（+60%）（能量弹不变）。
+Both ingredients must be in Aya's bag.	两种材料都必须在 Aya 背包中。
+Browse freely. Nothing changes until Apply.	随意浏览；未「应用」前不会有任何改动。
+Build as a costume	作为服装构建
+Buy it back, with empty mod slots.	买回它，改装槽为空。
+Buy once (every game), wear now: the room reloads.	每周目购买一次，立即穿上：房间会重新载入。
+Calls loaded, mistakes in the call files, one-time calls this save heard.	已载入的通话、通话文件中的错误、本周目听过的一次性通话。
+Calls recorded in this save's call log.	本存档通话记录中的通话。
+Challenges beaten the game with, on to the end and never lowered (Aya's menu > Challenges > Records).	通关时所带的挑战，坚持到底且从未降低（Aya 菜单 > 挑战 > 记录）。
+Challenges turned off or lowered after the start.	开局后关闭或降低的挑战。
+Chance per won battle of getting that payment.	每场胜利获得该报酬的几率。
+Chance per won battle.	每场胜利的几率。
+Chance per won battle. With Duper, at most 100%.	每场胜利的几率；搭配「复制」最多 100%。
+Chance per won battle. With Super, at most 100%.	每场胜利的几率；搭配「超级」最多 100%。
+Choose where mutations can appear. EX Only is the default.	选择变异可出现的范围；默认仅 EX。
+Clean, Assisted, or No challenges.	纯净、辅助、或无挑战。
+Clean, or Assisted once a challenge was lowered or a cheat used.	纯净；一旦降低挑战或使用作弊则为辅助。
+Combines two carried medicines, outside battle.	战斗外合成两种携带的药品。
+Confirm Yes/No to apply only BP-owned rules. Requires free field.	确认「是/否」以仅应用 BP 拥有的规则；需要场景空闲。
+Copies held in stacks beyond each slot's own.	超出各槽位自身数量的堆叠副本。
+Costumes built by themselves from the discs in the folder, and the discs still missing.	已用文件夹中的光盘自行构建的服装，以及仍缺的光盘。
+Current costume and currency balance.	当前服装与货币余额。
+DEF >= 80 bypass in EX/Chrysler for Launcher (35%), Shotgun (30%), and Melee (30%).	在 EX/克莱斯勒中，对 DEF ≥ 80 的破防：榴弹（35%）、霰弹（30%）、近战（30%）。
+Debug: M9 +5, ROF3 Heat 3Cmd Steal.	调试：M9 +5、射速3 热度3 指令偷取。
+Debug: N Protector, 4 armor mods.	调试：N 护盾、4 个护甲模组。
+Debug: add 100 Junk.	调试：增加 100 垃圾。
+Debug: add 1000 Junk.	调试：增加 1000 垃圾。
+Debug: change the Junk counter.	调试：修改垃圾计数。
+Debug: empty the Catalog and Rebuild list.	调试：清空目录与重构列表。
+Debug: fill the Mod Catalog.	调试：填充模组目录。
+Discard on gear in Aya's menu dismantles it: Junk, Catalog effects, Rebuild.	在 Aya 菜单对装备选择丢弃即拆解：垃圾、目录效果、重构。
+Dismantled gear, newest first.	已拆解的装备，最新在前。
+Draft only. Disabling retains all purchased Mastery ranks.	仅草案。关闭后保留所有已购买的精通等级。
+Draft only. Disabling retains ranks and suspends their effects.	仅草案。关闭后保留等级但暂停其效果。
+Draft only. Included with Resistance in its named preset.	仅草案。在其同名预设中与「抗性」一同包含。
+Draft only. Refunds eligible investments at Wayne; no equipment refunds.	仅草案。在韦恩处退还符合条件的投入；装备不退。
+EX Auto and EX + Chrysler use regular fights on Normal. Pilot covers curated Days 2/3. All covers non-boss fights.	EX 自动与 EX+克莱斯勒在普通难度下使用常规战斗。试点覆盖精选的第 2/3 天。全部覆盖非 Boss 战。
+Earned in battles and chests; spent in the Workshop.	通过战斗与宝箱获得；在工坊消费。
+Empty the slot. The effect stays unlocked.	清空槽位；效果保持解锁。
+Enhanced only: Junk earned, rare luck and prices together.	仅强化：垃圾收益、稀有运气与价格一并变化。
+Every challenge that was on at some point.	曾经开启过的所有挑战。
+Every enemy's HP to 0; the game's own victory and rewards follow.	所有敌人 HP 归零；胜利与奖励按游戏原本流程结算。
+Every power a level-up can teach.	升级可教的所有能力。
+Every stack in Aya's bag to 99.	Aya 背包中每组堆叠变为 99。
+Experimental. Mutate regular enemies with biological traits (bosses remain vanilla).	实验性。让普通敌人带上生物变异（Boss 保持原版）。
+Experimental. Regular enemies can space out attacks. Supported enemies can reposition or recheck range.	实验性。普通敌人可能拉开攻击间隔；支持的敌人会重新站位或重新判定射程。
+Export every room	导出全部房间
+Export pictures	导出图片
+Extra Junk for a no-hit battle.	无伤战斗的额外垃圾。
+F10 saves, F11 loads, F12 picks the next slot.	F10 存档，F11 读档，F12 切换下一个槽位。
+Failed craft refunds 300 Junk when Junk economy is off.	垃圾经济关闭时，制作失败退还 300 垃圾。
+First Tool's price.	第一件工具的价格。
+Forget all Bestiary unlocks (the Wardrobe has its own reset).	忘记全部图鉴解锁（衣橱有独立的重置）。
+Forget all costume unlocks and the costume worn.	忘记全部服装解锁与当前所穿服装。
+Fortitude and paid respec before and after Apply.	应用前后的「坚毅」与付费重置。
+Free Club 1 only if no usable weapon exists in bag or storage. Press twice.	仅当背包与仓库都没有可用武器时才免费给棍棒 1。按两次。
+Go to the chosen checkpoint (from the field, once the panel closes).	前往所选检查点（在场景中，面板关闭后执行）。
+Goods prices, excluding Tools, Revive and economy mods.	商品价格，不含工具、复活与经济模组。
+HP, defense, where, kills.	HP、防御、位置、击杀。
+Held Super and Duper Junk, in the bag and trunk, that become Junk after Apply.	背包与仓库中持有的超级/复制垃圾，应用后变为普通垃圾。
+Hidden Item Sparkles	隐藏道具闪光
+Hold the run button to walk (d-pad and stick).	按住奔跑键改为行走（十字键与摇杆）。
+Hold this button to turn dialogue pages quickly. Questions still wait for you.	按住此键快速翻对话页；提问仍会等待你。
+How fast Aya moves during battle.	Aya 在战斗中的移动速度。
+How fast Aya runs in the field.	Aya 在场景中的奔跑速度。
+How fast Aya walks in the field.	Aya 在场景中的行走速度。
+How many of the imported enemy join.	导入敌人中参战的数量。
+How much Junk Wayne's Discard junk gives him.	韦恩的「丢弃垃圾」给他多少垃圾。
+How the last picked fight ended.	上次选定战斗的结局。
+Impact Only (default): silent cast windup like original PE. All Cues: add windup alert. Off: no mod SFX.	仅冲击（默认）：施法蓄力如原版 PE 无声。全部提示：加入蓄力预警。关闭：无模组音效。
+Its tiers, kills and NEW marks.	其阶位、击杀数与 NEW 标记。
+Junk and new Mod Catalog effects for this item.	该道具的垃圾与新增模组目录效果。
+Junk for a common effect.	普通效果所需垃圾。
+Junk for a mid effect.	中级效果所需垃圾。
+Junk for a premium effect (+Tool).	高级效果所需垃圾（+工具）。
+Junk for each empty steal.	每次空手偷取给予的垃圾。
+Junk for every won battle.	每场胜利给予的垃圾。
+Junk for stealing from an empty enemy.	从空手敌人身上偷取给予的垃圾。
+Junk you have now.	你当前拥有的垃圾。
+Keep trying interactions while holding the action button.	按住行动键时持续尝试交互。
+Kept while redemption is off.	兑换关闭时保留。
+Keys leave the bag. Off returns them as space allows.	钥匙会离开背包；关闭后按空间允许归还。
+Last build	上次构建
+Last export	上次导出
+Left / right to browse.	左/右浏览。
+Left / right to browse. * = complete.	左/右浏览。* = 已完成。
+Let foreground objects cover actors in RE2 views.	在 RE2 视角中让前景物体遮挡角色。
+Lists rooms imported since the game started.	列出游戏启动以来导入的房间。
+Load the slot: the saved room starts again, as a loaded save does.	载入槽位：如同读档，保存的房间会重新开始。
+Loaded, or why it was refused.	已载入，或未载入的原因。
+Locked: dismantle gear with it to unlock. * = already on the item.	未解锁：用它拆解装备即可解锁。* = 已在道具上。
+Log a line.	记录一行日志。
+Log every 600 frames.	每 600 帧记录一次。
+Maeda's Good Luck Charms	前田的幸运护符
+Manual recovery: re-extract the selected character skin from disc.	手动恢复：从光盘重新提取所选角色皮肤。
+Manual: pre-extract all built-in character skins from disc now.	手动：立即从光盘预先提取所有内置角色皮肤。
+Measure every call and check conditions, actions and links (pe_mods.log).	测量每次通话并检查条件、动作与链接（pe_mods.log）。
+Minimap	小地图
+More folders disc images are read from, where they already are.	更多读取光盘镜像的文件夹（即其现有位置）。
+More random encounter checks succeed. No random battles overrides this.	更多随机遇敌判定成功；「无随机战斗」会覆盖此项。
+Most Junk from a boss fight.	Boss 战的最高垃圾数。
+Most Junk from one battle.	单场战斗的最高垃圾数。
+Most a Tool costs, after discounts.	工具的最高价格（折扣后）。
+Next page	下一页
+No automatic refunds or deductions when effects are paused.	效果暂停时不会自动退款或扣款。
+Of each effect's individual price.	按各效果的单独价格。
+Off: Junk goes back in the bag, as in the original game.	关闭：垃圾回到背包，与原版相同。
+Older call files to the new format (backups kept; upgrade-report.txt lists every change).	将旧版通话文件升级为新格式（保留备份；upgrade-report.txt 记录每处改动）。
+On: costumes must be bought with Junk. Off: all can be worn. Bought ones stay yours.	开启：服装需用垃圾购买。关闭：全部可穿。已购买的仍归你。
+Open the pictures folder	打开图片文件夹
+Opens the disc images folder.	打开光盘镜像文件夹。
+Opt-in EX/Chrysler regular-enemy balance (Normal mode and all bosses stay vanilla).	可选启用 EX/克莱斯勒普通敌人平衡（普通模式与所有 Boss 保持原版）。
+Optional high-res 3D preview cap (Auto matches Picture Detail; 1x CPU saves GPU work).	可选的高清 3D 预览上限（「自动」跟随画面细节；1x 由 CPU 处理，省 GPU）。
+Original is the game's own; the others come from mods/fonts/.	「原版」用游戏自带；其余来自 mods/fonts/。
+Other mods that can work around a challenge (never blocked).	可绕过挑战的其他模组（从不封锁）。
+Packs found at start-up.	启动时找到的语言包。
+Page	页
+Paid for a won boss battle.	Boss 战胜利的报酬。
+Paid for an ordinary won battle.	普通战斗胜利的报酬。
+Paid respec requires Junk economy. Weapon and armor BP is excluded.	付费重置需要垃圾经济。武器与护甲 BP 不计入。
+Phones, areas and pools defined across your call files.	通话文件中定义的电话机、区域与池。
+Pick a .pelang file: it is checked and copied to lang/ in the user folder. Restart to use it.	选择 .pelang 文件：会校验并复制到用户目录 lang/。重启后生效。
+Pick a folder that holds disc images (loose or one game per subfolder). Adding one starts a scan.	选择存放光盘镜像的文件夹（散放或每子目录一个游戏）。添加后开始扫描。
+Pick a new seed.	选取新种子。
+Play the call chosen above at the next free field moment.	下次场景空闲时播放上方选定的通话。
+Play time with a challenge on (pauses left out).	开启挑战时的游玩时间（不含暂停）。
+Play track	播放曲目
+Playback	播放
+Press twice. Every challenge off; mid-run the run is marked assisted. Not in a locked run.	按两次。关闭所有挑战；中途会使本局标记为「辅助」。锁定局不可用。
+Press twice. Its effects go to the Mod Catalog.	按两次。其效果进入模组目录。
+Press twice. Rechecks goods, price, balance and bag space.	按两次。重新检查商品、价格、余额与背包空间。
+Press twice. Uses Junk and one free bag slot.	按两次。消耗垃圾与一个空背包格。
+Press twice: consumes two items and gives the result.	按两次：消耗两个道具并给出结果。
+Press twice: put the effect in the slot.	按两次：把效果放入槽位。
+Preview	预览
+Preview sound	试听音效
+Preview the Hardcore notice	预览硬核提示
+Price to rebuild this item.	重构该道具的价格。
+Price, carried amount and bag space.	价格、携带数量与背包空间。
+Purchased ranks are retained, never refunded by a preset.	已购买的等级会保留，预设从不退还。
+Purist plus Locked loadout, Glass cannon and Tough crowd at 2x HP.	「纯净」加锁定配装、玻璃大炮与 2 倍 HP 的强硬敌人。
+Put your disc images here (.cue with its .bin, or .iso), loose or one folder deep; a Resident Evil 3 PC folder (rofs1.dat) works too.	把光盘镜像放在这里（.cue 及其 .bin，或 .iso），可散放或深一层；生化危机 3 PC 文件夹（rofs1.dat）也可用。
+Raise regular EX/Chrysler Junk cap (12->18) and +1 rare pity step (Normal mode & bosses unchanged).	提高 EX/克莱斯勒普通敌人垃圾上限（12→18）并 +1 稀有保底步进（普通模式与 Boss 不变）。
+Rare drop chance after a drop.	掉落后的稀有几率。
+Rares until a Mod Permit is certain.	多少次稀有后模组许可证必定出现。
+Rares until an economy mod is certain.	多少次稀有后经济模组必定出现。
+Read the call files again (no restart). Mistakes: pe_mods.log.	重新读取通话文件（无需重启）。错误见 pe_mods.log。
+Reads new disc images and builds what's missing. The first scan runs when you open Import.	读取新的光盘镜像并构建缺失项。首次扫描在打开「导入」时进行。
+Rebuild price vs dismantle payout.	重构价格对比拆解收益。
+Refills between updates; no revival or lethal-hit immunity.	更新间回满；不提供复活或致死免疫。
+Resistance and Mastery before and after Apply.	应用前后的「抗性」与「精通」。
+Restore the current PE room and camera.	恢复当前 PE 房间与相机。
+Revive on a first playthrough.	首周目的复活。
+Revive on later playthroughs.	后续周目的复活。
+Rounds and ammo never run out; Parasite Energy stays full.	子弹与弹药永不耗尽；寄生能量保持全满。
+Save to the slot and return to the game.	保存到该槽位并返回游戏。
+Scenes this run	本周目场景
+Secret Entrance Shine	秘密入口闪光
+Send an item to the other inventory pane without choosing a slot.	不选槽位，把道具送到另一个背包窗格。
+Sets the next Tool's price.	设置下一件工具的价格。
+Show Hardcore saves as fallen in the save / load lists (this session only).	在存档/读档列表把硬核存档显示为「堕落」（仅本次运行）。
+Show Junk beside Quantity in Aya's inventory.	在 Aya 背包的数量旁显示垃圾。
+Show a yellow exclamation mark above a regular enemy during a recognized windup.	识别到蓄力时在普通敌人头顶显示黄色感叹号。
+Show kills toward the next Bestiary unlock above defeated enemies.	在击败的敌人上方显示距下次图鉴解锁的击杀数。
+Show that Square sorts the bag and new items sort automatically.	提示 Square 可整理背包，新道具自动归类。
+Show the equipped weapon model when its textures are available.	纹理可用时显示已装备武器的模型。
+Show trait emblems, Volatile fuse bars, Synaptic/Twin links, and Apex badges.	显示特性徽记、易爆引信条、突触/双生连线与顶点徽章。
+Shows gun damage per second in the item menu.	在道具菜单显示枪械每秒伤害。
+Shows the selected picture and, for RE2, its camera and foreground.	显示所选图片，RE2 视角还会显示相机与前景。
+Spend Junk on the next tier. Kept in every game.	用垃圾购买下一阶。每周目保留。
+Standard: paced EX & Chrysler curve. Relentless: higher density & earlier Apex packs.	标准：EX 与克莱斯勒的节奏曲线。无情：密度更高、顶点敌群更早出现。
+Start Central Park M085 spot 1 with its original enemies and the current Better AI setting.	以原版敌人与当前「更好的 AI」设置开始中央公园 M085 位置 1。
+Stop	停止
+Stop reading the added folders. Costumes already built stay.	停止读取已添加的文件夹；已构建的服装保留。
+Stops random battles. This switch is saved with the game.	停止随机战斗。该开关随存档保存。
+Story checks can use these even with a full bag.	剧情检查即使背包已满也可使用。
+Suggestions adapt to the enabled BP systems.	建议会随启用的 BP 系统调整。
+Swap skins in place, no room reload. Off: the room reloads, as the recomp did.	原地更换皮肤，不重载房间。关闭：如重编译版一样重载房间。
+Testing: Junk for buying Bestiary tiers.	测试：用于购买图鉴阶位的垃圾。
+Testing: add 1000 Junk (Junk economy on).	测试：增加 1000 垃圾（垃圾经济开启）。
+Testing: clear costume unlocks and return to story clothes. Free outfits stay available.	测试：清除服装解锁并恢复剧情服装。免费服装仍可用。
+Testing: clear discoveries, kill counts and NEW marks. Keep costumes and Junk.	测试：清除发现、击杀数与 NEW 标记。保留服装与垃圾。
+Testing: count a kill as a battle would (5 kills: weaknesses, 15: loot).	测试：按战斗规则计入一次击杀（5 次：弱点，15 次：战利品）。
+Testing: mark everything known as NEW.	测试：把已知内容全部标记为 NEW。
+Testing: mark everything known as looked at.	测试：把已知内容全部标记为已查看。
+Testing: met, then weaknesses, then loot. Free.	测试：已遇见、弱点、战利品依次解锁。免费。
+Testing: own every registered costume for free, saved across games.	测试：免费拥有所有已注册服装，跨周目保存。
+Testing: reveal every registered creature, weakness and loot entry. Keep kill counts.	测试：公开所有已注册生物、弱点与战利品条目。保留击杀数。
+Testing: show what is known about it as NEW again.	测试：将其已知信息重新标记为 NEW。
+Testing: the creature the actions below change. Left / right.	测试：下方操作所改变的生物。左/右切换。
+Testing: this creature back to never met: tiers, kills, NEW.	测试：将该生物重置为从未遇见：阶位、击杀、NEW。
+The call Play it now plays (Any: picked as usual).	「立即播放」会播放的通话（「任意」按常规挑选）。
+The challenges on now.	当前开启的挑战。
+The chosen style's challenge.	所选风格的挑战。
+The effect's full name and what installing it costs.	效果的完整名称与安装花费。
+The imported enemy in the picked fight.	所选战斗中的导入敌人。
+The language the game starts in. A change takes effect after a restart.	游戏启动时使用的语言。更改需重启生效。
+The last action or pending confirmation.	上次操作或待确认项。
+The last combine result or confirmation.	上次合成结果或待确认项。
+The last purchase result or confirmation.	上次购买结果或待确认项。
+The last save phone seen: room, story value and day.	上次见到的存档电话：房间、剧情值与天数。
+The live Junk balance.	实时垃圾余额。
+The mod slot to fill or clear.	要填充或清空的模组槽。
+The pe_calls folder beside your preferences: pe1 is the game's calls, README.txt how to write your own.	与偏好设置同目录的 pe_calls 文件夹：pe1 是游戏自带通话，README.txt 说明如何自己编写。
+The phone's own sounds: picking up and dialling, then putting it down.	电话本身的音效：拿起与拨号，然后是放下。
+The rewards this playstyle adds. Normal enemy drops are never removed.	该玩法追加的奖励。普通敌人的掉落从不移除。
+The room and its battle spot.	房间及其战斗点。
+The seed this game was started with. F1 changes only reach the next New Game.	本局开始时使用的种子。F1 的更改只影响下一次新游戏。
+These rules affect the profile; each save retains its own investments.	这些规则影响配置文件；每个存档保有自己的投入。
+This run's challenges; at the title, the pick for the next New Game.	本局的挑战；在标题画面时为下一次新游戏的选择。
+This save forgets the calls it heard: one-time calls can come back.	本存档忘记听过的通话：一次性通话可能再次出现。
+Times Aya fell in battle this run (kept across reloads).	本局 Aya 在战斗中倒下的次数（跨读档保留）。
+Tools disappear with a Tool Kit; effects disappear once unlocked.	工具随工具包消失；效果一旦解锁即消失。
+Track	曲目
+Turns on No Parasite Energy, No items and No escape.	开启「无寄生能量」「无道具」与「无逃跑」。
+Unique key and story items stored outside the bag.	存放于背包之外的唯一钥匙与剧情道具。
+Untranslated text stays as the game has it.	未翻译的文本保持游戏原文。
+Up to 99 of a consumable per bag or storage slot. Off unstacks as space allows.	每个背包或仓库格的消耗品最多 99 个。关闭后按空间允许拆堆。
+Upgrade-only BP buys Resistance, Fortitude and Mastery, never gear or Aya stats.	仅限升级的 BP 可购买抗性、坚毅与精通，绝不购买装备或 Aya 属性。
+Use the playstyle chosen above. Only works in free field.	使用上方选定的玩法。仅在场景空闲时有效。
+Uses the same preview, safety checks and Yes/No confirmation.	使用相同的预览、安全检查与「是/否」确认。
+Vanilla + QoL keeps vanilla upgrades and paid respec. Browsing changes nothing.	原版+便利 保留原版升级与付费重置。浏览不会改变任何东西。
+Vanilla upgrades remain available in every preset.	原版升级在所有预设中仍可用。
+Vanilla, Rebalanced, or Custom.	原版、再平衡、或自定义。
+Waives hooked PE costs only; special power requirements remain.	仅免除被挂钩的 PE 消耗；特殊能力需求仍然有效。
+Warner offers storage and the Workshop wherever he stands guard.	华纳在值守处提供仓库与工坊。
+Wayne counts Junk 100 at a time, not one by one.	韦恩按 100 为单位计算垃圾，而非逐个。
+Weak and strong elements.	弱与强元素。
+What Apply does to this save's reward progress.	「应用」对本存档奖励进度的影响。
+What Buy unlocks: weaknesses, then loot.	「购买」解锁的内容：先弱点，后战利品。
+What can be stolen (odds).	可偷取的内容（概率）。
+What installing takes out of the item.	安装会从道具中取走什么。
+What it drops (odds).	掉落内容（概率）。
+What the chosen style gives you.	所选风格给予你的东西。
+What the last action did.	上次操作的结果。
+What the last scan found.	上次扫描的发现。
+What the picker is doing.	选择器的当前状态。
+What this save uses. Its rewards pause while Junk economy is off.	本存档使用的内容。垃圾经济关闭时其奖励暂停。
+What this version changed in your pe_calls/pe1 (update-report.txt has every call).	本版本对 pe_calls/pe1 的改动（update-report.txt 记录全部通话）。
+What's shown.	当前显示内容。
+Where packs go. Changes apply the next time the game starts.	语言包存放位置。更改在下次启动时生效。
+Where the fight is from.	战斗的来源。
+Whether the slot holds a quick save.	该槽位是否有快速存档。
+Which calls can come up: the sensible ones, the silly ones, or both.	会出现的通话类型：正经的、搞笑的，或两者皆有。
+Which costumes to browse.	浏览哪类服装。
+Which creatures to browse.	浏览哪类生物。
+Which medicine the Auto Medicine armor effect uses first.	「自动用药」护甲效果优先使用哪种药品。
+Which of the 10 slots F10 / F11 and the rows below use.	F10/F11 及下方各行使用 10 个槽位中的哪一个。
+Which of the room's camera views to show.	显示房间的哪个相机视角。
+Which style applies.	应用哪种风格。
+Why this purchase is available or blocked.	该购买为何可用或被阻止。
+With the economy off: move counter Junk to the bag and trunk.	经济关闭时：把柜台垃圾移入背包与仓库。
+Won battles until a rare drop is certain.	多少场胜利后稀有掉落必定出现。
+Won battles until one is certain. 0: never guaranteed.	多少场胜利后必定出现。0：永不保底。
+Work on your equipped gun or your equipped armor.	作用于你已装备的枪械或护甲。
+Write a line to pe_mods.log per scene.	每个场景向 pe_mods.log 写一行。
+Write pe_calls/report.txt: every day and phone, with exact chatter odds.	写出 pe_calls/report.txt：每天与电话机，含精确闲聊概率。
+Off: turn it on in Manage mods, then restart.	关闭：请到「管理模组」打开，然后重启。
+This mod is off: turn it on in Manage mods, then restart	该模组已关闭：请到「管理模组」打开，然后重启
+Off	关
+Apply	应用
+Combat styles	战斗风格
+Hello	问候
+After saving at a phone, Aya can stay on the line for a short call.	在电话存档后，Aya 可继续通话一小段。
+Always run and how fast Aya moves.	始终奔跑，以及 Aya 的移动速度。
+Any other model from your scanned discs, built as a costume.	用已扫描光盘中的其他模型构建成服装。
+Audition short sounds from your scanned discs.	试听已扫描光盘中的短音效。
+Aya's outfits, bought once with Junk.	Aya 的服装，用垃圾购买一次。
+BP screen previews and unfinished rules-preset previews.	BP 界面预览与未完成的规则预设预览。
+Bestiary and Wardrobe, kept across every game.	图鉴与衣橱，跨周目保留。
+Bonus Points upgrades, refund policy and playstyle guidance.	奖励点升级、退款政策与玩法指南。
+Break down spare gear for Junk and new effects.	拆解多余装备换取垃圾与新效果。
+Browse pocketed keys and story items.	浏览收纳的钥匙与剧情道具。
+Buy an escape item for ordinary battles.	为普通战斗购买逃跑道具。
+Buy dismantled gear back.	买回已拆解的装备。
+Buy supplies and economy effects with Junk.	用垃圾购买补给与经济效果。
+Calls heard this playthrough (newest first). Pick one to replay it.	本周目听过的通话（最新在前）。选一个可重放。
+Change the letters of the game's text.	更改游戏文本的字体。
+Choose BP features independently; preview and Apply changes explicitly.	独立选择 BP 功能；预览并明确「应用」改动。
+Choose which PE powers cost half a turn bar.	选择哪些 PE 能力消耗半条回合槽。
+Club positioning, follow-ups, reach and swing speed.	棍棒的站位、追击、攻击距离与挥击速度。
+Combine carried medicines before a battle.	战斗前合成携带的药品。
+Creatures you've met: weaknesses and loot.	已遇见的生物：弱点与战利品。
+Custom playstyle: bonus rare items and bundles.	自定义玩法：额外稀有道具与礼包。
+Custom playstyle: extra Junk for won battles.	自定义玩法：胜利额外垃圾。
+Custom playstyle: turning bundles into Junk.	自定义玩法：把礼包换成垃圾。
+Custom playstyle: where normal Junk goes.	自定义玩法：普通垃圾的去向。
+Damage rules, gun mods and Parasite Energy.	伤害规则、枪械模组与寄生能量。
+Enemy coordination and windup warnings.	敌人协同与蓄力预警。
+Enhanced's Difficulty. The other playstyles ignore it.	「强化」的难度。其他玩法忽略此项。
+Go to a story checkpoint.	前往剧情检查点。
+God mode, infinite ammo, instant wins and Parasite Energy powers.	上帝模式、无限弹药、瞬间胜利与寄生能量能力。
+Heals and Parasite Energy costs.	治疗与寄生能量消耗。
+How gun and armor mods behave in battle.	枪械与护甲模组在战斗中的表现。
+Import assets from your other PlayStation games.	从其他 PlayStation 游戏中导入素材。
+Install unlocked effects on your equipped gun or armor.	把已解锁效果安装到已装备的枪械或护甲。
+Junk amounts, rare drop chances, debug Junk.	垃圾数量、稀有掉落几率、调试垃圾。
+Junk, difficulty, and Wayne's Workshop services.	垃圾、难度与韦恩工坊的服务。
+Key-item pocket, remembered bag sorting and inventory counters.	关键道具袋、记忆背包排序与背包计数。
+Listen to music from your scanned discs, played from the game's own sequences and instruments.	聆听已扫描光盘中的音乐，用游戏自身的音序与乐器演奏。
+One-press sets of challenges. They only turn challenges on.	一键套用的挑战组合。只会开启挑战。
+Opt-in EX Mode & Chrysler high-DEF weapon parity, Liberate scaling, and rewards.	可选启用 EX 模式与克莱斯勒的高防武器平衡、解放缩放与奖励。
+Opt-in biological enemy variants for EX Mode, Chrysler Building, and regular fights.	可选为 EX 模式、克莱斯勒大厦与常规战斗启用生物敌人变体。
+Optional exploration assists.	可选的探索辅助。
+Optional quality-of-life assists.	可选的便利辅助。
+Optional rules for a harder run. Saved with each game.	更高难度的可选规则。随每个存档保存。
+Preview an imported room with Aya. RE2 views use their original camera.	用 Aya 预览导入的房间。RE2 视角沿用原版相机。
+Prices, unlock-all and test gear.	价格、全部解锁与测试装备。
+Reset Bestiary and Wardrobe unlocks.	重置图鉴与衣橱解锁。
+Room backgrounds from your scanned discs, one picture per camera view, exported to look at.	从已扫描光盘提取房间背景，每个相机视角一张图，可导出查看。
+Save and load at any moment, 10 slots.	随时存档与读档，10 个槽位。
+Shuffle items from a seed. Set before New Game.	按种子打乱道具。需在新游戏前设置。
+Start a chosen fight to test it.	开始所选战斗以进行测试。
+Test tools. Nothing here changes a run or a save.	测试工具。此处不会改变任何进度或存档。
+This game's run: challenges, battles won, knockouts and time.	本局运行：挑战、已胜战斗、击倒与时间。
+Tuning and test tools. Changes the balance.	调校与测试工具。会改变平衡。
+Turn mods on or off. Changes apply the next time the game starts.	开启或关闭模组。更改在下次启动时生效。
+Your own calls: edit the text files in pe_calls, reload, try one.	自建通话：编辑 pe_calls 中的文本文件，重新载入，试一试。
+Movement	移动
+Combat	战斗
+Melee	近战
+Mod effects	模组效果
+Parasite Energy	寄生能量
+Quick powers	快速能力
+Combine items	合成道具
+Smoke Grenades	烟雾弹
+Bonus Points	奖励点
+Junk Storage	垃圾储存
+Battle Income	战斗收入
+Bonus Drops	额外掉落
+Bundle Redemption	礼包兑换
+Advanced Legacy	高级传承
+Requisition	征用
+Mod Catalog	模组目录
+Key items	关键道具
+Wardrobe	衣橱
+Loot tuning	掉落调校
+Collection	收藏
+Inventory	物品
+Economy	经济
+Better AI	更好的 AI
+EX Mode Balance	EX 模式平衡
+Fights	战斗
+Mitochondrial Mutation	线粒体变异
+Disabled	已禁用
+Ready	就绪
+Met	已遇见
+Not complete	未完成
+All	全部
+Every check	每项判定
+Fast	快速
+Relaxed	轻松
+Grind	刷取
+Half bar	半条
+Full bar	整条
+Strongest first	最强优先
+Weakest first	最弱优先
+1x CPU (low)	1x CPU（低）
+Auto (match game)	自动（跟随游戏）
+Rebalanced	再平衡
+Vanilla + QoL	原版 + 便利
+Mastery Only	仅精通
+Resistance Only	仅抗性
+Off (another mod runs alone)	关闭（另一模组单独运行）
+Off (master was Off)	关闭（总开关为关）
+Gun-focused	枪械向
+PE-focused	PE 向
+Survival-focused	生存向
+Lots (4x)	大量（4x）
+More (2x)	更多（2x）
+1.5x HP	1.5 倍 HP
+2x HP	2 倍 HP
+1/2 HP	1/2 HP
+1/4 HP	1/4 HP
+Funny only	仅搞笑
+Serious only	仅正经
+Next gun	下一把枪
+Fight over	战斗结束
+Fight too	战斗同
+Fighting	战斗中
+Waiting for the fight	等待战斗
+Going to the fight	前往战斗
+Leaving	离开中
+Sent away	已送走
+Going back	返回中
+Compare Attack, Range and Bullets in the Guns tab.	在枪械页对比攻击、射程与子弹。
+Compare armor, Aya's resistances and protection effects.	对比护甲、Aya 的抗性与防护效果。
+Compare equipment, Aya's defenses and learned powers.	对比装备、Aya 的防御与已学能力。
+Compare learned Mastery powers and their PE costs.	对比已学精通能力及其 PE 消耗。
+Advice off. Allocate BP freely.	关闭建议，自由分配 BP。
+Bargain	砍价
+Counter	柜台
+Waiting	等待
+Ready to go	准备就绪
+1 HP per PE	每 1 PE 换 1 HP
+2 HP per PE	每 1 PE 换 2 HP
+BP Overhaul (preview)	BP 大改（预览）
+Enemy import	敌人导入
+Hello (example)	示例模组
+Import from other games	从其他游戏导入
+Import source: Dino Crisis	导入来源：恐龙危机
+Import source: Final Fantasy VII	导入来源：最终幻想 VII
+Import source: Resident Evil	导入来源：生化危机
+Import source: Resident Evil 2	导入来源：生化危机 2
+Import source: Resident Evil 3	导入来源：生化危机 3
+Imported asset services	导入素材服务
+Language packs	语言包
+Melee Combat	近战
+PE Enhancements: Mod Catalog	PE 强化：模组目录
+PE Enhancements: collection	PE 强化：收藏
+PE Enhancements: economy	PE 强化：经济
+PE Enhancements: quality of life	PE 强化：便利
+PE Enhancements: rebalance	PE 强化：再平衡
+PE Enhancements: shops	PE 强化：商店
+PE Enhancements: stacked items	PE 强化：堆叠道具
+PE Enhancements: wardrobe	PE 强化：衣橱
+RE rooms (prototype)	RE 房间（原型）
+A live row: edits the counter.	实时行：直接修改计数。
+A model from your scanned discs.	来自已扫描光盘的模型。
+Builds the selected model as a Wardrobe costume, in a pack of your own. For personal use only.	把所选模型构建为衣橱服装，存入你自己的包。仅限个人使用。
+Carried Maeda charms grant small passive buffs.	携带前田护符可获得少量被动增益。
+Catalog ID of the selected room.	所选房间的目录 ID。
+Catalog ID of the selected track.	所选曲目的目录 ID。
+Choose a game with imported music.	选择含导入音乐的游戏。
+Choose a game with imported rooms.	选择含导入房间的游戏。
+Choose a game with imported sounds.	选择含导入音效的游戏。
+Choose an imported room.	选择一个导入的房间。
+Choose an imported sound from this page.	从本页选择导入的音效。
+Choose an imported track from this page.	从本页选择导入的曲目。
+Current page of imported sounds.	导入音效的当前页。
+Exports backgrounds, foreground masks, and camera JSON for every room of this game.	导出本游戏每个房间的背景、前景遮罩与相机 JSON。
+Exports the room backgrounds, transparent foreground masks, and camera JSON.	导出房间背景、透明前景遮罩与相机 JSON。
+Opens the folder the pictures are written to.	打开图片输出文件夹。
+Plays the selected sound once.	播放所选音效一次。
+Plays the selected track, looping, until you stop it.	循环播放所选曲目，直到你停止。
+Return to the previous group of sounds.	返回上一组音效。
+Return to the previous group of tracks.	返回上一组曲目。
+Show a small glint near verified concealed passages.	在确认的隐藏通道附近显示微光。
+Show a small glint near verified concealed pickups.	在确认的隐藏道具附近显示微光。
+Show additional sounds.	显示更多音效。
+Show additional tracks.	显示更多曲目。
+Show explored rooms and Aya's current location in the Chinatown sewers and Chrysler Building.	显示已探索的房间与 Aya 在唐人街下水道和克莱斯勒大厦的当前位置。
+Shows the fallen-run message in the field, closing to nothing. No run or save changes.	在场景中显示堕落周目提示，随后淡出。不改变进度或存档。
+Status of the selected preview.	所选预览的状态。
+Stops the track that's playing.	停止当前播放的曲目。
+What the last build did.	上次构建的结果。
+What the last export did.	上次导出的结果。
+What's playing.	当前播放内容。
+Where the selected model comes from.	所选模型的来源。
+(none)	（无）
+Aya's menu > BP	Aya 菜单 > BP
+Battle Junk + rares	战斗垃圾 + 稀有
+Can't apply	无法应用
+Complete	完成
+Drop pack .zip files or folders in the folder below, then restart	把 .zip 包或文件夹放进下面的文件夹，然后重启
+Enhanced (damaged)	强化（已损坏）
+Enhanced (locked)	强化（已锁定）
+Fortitude setting changed	坚毅设置已更改
+Japanese (the Japanese discs' own text; packs are for the USA discs)	日文（日版光盘自带文本；语言包适用于美版）
+No changes	无改动
+Normal drops only	仅普通掉落
+Not randomized	未随机化
+Off (turn half-bar actions off for Bulwark)	关闭（关闭壁垒的半条行动）
+Off pauses effects; ranks and BP investment stay	关闭会暂停效果；等级与 BP 投入保留
+Off: vanilla combat	关闭：原版战斗
+Other version: vanilla	另一版本：原版
+Profile rules; investments stay in each save	配置规则；投入保留在各存档中
+Quickstep, Bulwark, Striker, Channeler	快速步、壁垒、突击、引导者
+Wayne > Workshop > Reset BP	韦恩 > 工坊 > 重置 BP
+Your old pe1.txt plays: Upgrade call files moves it into pe1	你的旧 pe1.txt 通话：「升级通话文件」会把它移入 pe1
+load a game	请先载入游戏
+%d battle%s	%d 场战斗%.0s
+%d calls, %d problem(s), %u one-time heard	%d 个通话，%d 处错误，已听过 %u 个一次性通话
+%d calls, %d problem(s). %s	%d 个通话，%d 处错误。%s
+%d characters loaded (%s)	已载入 %d 个角色（%s）
+%d characters; %d refused (see pe_mods.log)	%d 个角色；%d 个被拒绝（见 pe_mods.log）
+%d phones, %d areas, %d pools	%d 个电话机，%d 个区域，%d 个池
+%s (paused)	%s（已暂停）
+%s (source sequence)	%s（源音序）
+%s (this battle)	%s（本场战斗）
+%s - nothing changed	%s - 没有改动
+%s Ground floor x %.0f, z %.0f.	%s 底层 x %.0f，z %.0f。
+%s for %u Junk (have %u)	%s 需 %u 垃圾（现有 %u）
+%s joining	%s 参战
+%s now, %s after a restart	当前 %s，重启后 %s
+%s rank %d. %u BP left	%s 等级 %d。剩余 %u BP
+%s, %u entries	%s，%u 个条目
+%s, counter %u, rally +%u	%s，计数 %u，连击 +%u
+%s, from the next battle	%s，下场战斗起生效
+%s; %d of your edits broken, the game's own used	%s；你的编辑有 %d 处失效，改用游戏原文
+%u BP retained; no refund	保留 %u BP；不退款
+%u for %u Junk	%u，需 %u 垃圾
+%u%% to %u%%	%u%% 至 %u%%
+%u.%u s%s	%u.%u 秒%.0s
+%c [%s] %d%%  %s, %d of %d	%c [%s] %d%%  %s，%d / %d
+%c [%s] %d%%  %s, %d of %d: %s %d of %d	%c [%s] %d%%  %s，%d / %d：%s %d / %d
+%c [%s] starting	%c [%s] 开始
+%s%u Junk	%s%u 垃圾
+Fortitude %s > %s; Respec %s > %s	坚毅 %s > %s；重置 %s > %s
+HP %u  Def %u  %s  kills %u	HP %u  防御 %u  %s  击杀 %u
+Known: %s  Kills %u  NEW: %s	已知：%s  击杀 %u  NEW：%s
+M%03d, story 0x%X, Day %d	M%03d，剧情 0x%X，第 %d 天
+Met %d/%d  Complete %d	已遇见 %d/%d  完成 %d
+Next New Game: %s	下次新游戏：%s
+Not met yet  (%s)	尚未遇见（%s）
+Not observed yet  (%s)	尚未观察到（%s）
+Refunded %u BP (%u upgrade-only) for %u Junk	已退还 %u BP（其中 %u 为仅升级）换回 %u 垃圾
+Refunded %u BP for %u Junk	已退还 %u BP 换回 %u 垃圾
+Refused: %s	已拒绝：%s
+Resist %s, Fort %s, Mastery %s, Respec %s	抗性 %s，坚毅 %s，精通 %s，重置 %s
+Resistance %s > %s; Mastery %s > %s	抗性 %s > %s；精通 %s > %s
+Scan, %s or %u Junk	扫描、%s 或 %u 垃圾
+Spellweave %u/%u%s	咒纹 %u/%u%s
+Upgraded. %u BP left	已升级。剩余 %u BP
+Weak: %s  Strong: %s	弱：%s  强：%s
+Rate of Fire 2	射速 2
+Healing +15%	治疗 +15%
+Healing +15%, cost -15%	治疗 +15%，消耗 -15%
+Cost -25%	消耗 -25%
+Cost -25%, one-use Poison immunity	消耗 -25%，一次性中毒免疫
+Cost -15%, heals 10% max HP	消耗 -15%，回复 10% 最大 HP
+Cost -15%, 2 HP per tick	消耗 -15%，每跳 2 HP
+Cost -15%, revive with half PE	消耗 -15%，以半条 PE 复活
+Costs 1/4 of max PE	消耗最大 PE 的 1/4
+Costs 1/5 of max PE	消耗最大 PE 的 1/5
+Neutral-enemy chance 60%	对中立敌人几率 60%
+Neutral-enemy chance 70%	对中立敌人几率 70%
+Keep purchased skills	保留已购技能
+Ranks reset. Unspent BP carries (the game's own rule).	等级重置。未用完的 BP 保留（游戏自身规则）。
+Ranks carry; refunding them later gives upgrade-only BP.	等级保留；日后退款只给仅升级 BP。
+Review changes	检查变更
+X: Yes / No	X：是 / 否
+Restrictions	限制
+What Aya may use in battle: PE, items, escape, gear, guns.	Aya 战斗中可用的东西：PE、道具、逃跑、装备、枪械。
+Enemies	敌人
+How hard the enemies are: their HP and how fast they act.	敌人强度：HP 与行动速度。
+Aya	Aya
+How fragile Aya is and what her powers and battles give her.	Aya 的脆弱程度，以及能力与战斗的收益。
+Run rules	周目规则
+How the run itself works: Hardcore permadeath.	本局运行方式：硬核永久死亡。
+Active and completed challenges	进行中与已完成的挑战
+Vanilla drops + inventory QoL	原版掉落 + 背包便利
+Aya's name	Aya 的名字
+the weapon's name	武器名称
+Flank follow-up	侧袭追击
+Press Cross within 0.8 seconds of an eligible side or enabled rear hit	在有效侧击或已启用的背击后 0.8 秒内按 Cross
+Faster windup	更快蓄力
+Speed up club windups throughout the game.	加快全局棍棒蓄力。
+Body-based club reach	按身体判定棍棒距离
+Measure all club swings to the enemy's body as well as its aim point.	所有棍棒挥击同时以敌人身体与瞄准点计算距离。
+Cancel out-of-reach follow-ups	取消够不到的追击
+Skip the backhand when the target is predicted to be out of reach.	预计目标够不到时跳过反手击。
+Backhand hit spark	反手命中火花
+Draw a blue-white spark on a successful follow-up hit.	追击命中时绘制蓝白火花。
+Rear hit bonus	背击加成
+Rear club hits deal 25% extra damage and can offer a flank follow-up.	背后棍击伤害 +25%，并可触发侧袭追击。
+Pilot (Day 2)	试点（第 2 天）
+EX Mode Auto	EX 模式自动
+Volatile Rupture  [Mutation Trait]	易爆破裂 [变异特性]
+Tell: Orange-red badge; pulses below 30% HP and swells on death.	特征：橙红徽章；HP 低于 30% 时脉动，死亡时膨胀。
+Synaptic Catalyst  [Mutation Trait]	突触催化 [变异特性]
+Tell: Cyan badge with pulsing filaments linking nearby packmates.	特征：青色徽章，脉动丝线连接附近同伴。
+Calcified Carapace  [Mutation Trait]	钙化甲壳 [变异特性]
+Tell: Pale osseous gold badge above enemy.	特征：敌人头顶淡骨金色徽章。
+Necrotic Bloom  [Mutation Trait]	坏死绽放 [变异特性]
+Tell: Toxic green badge; activates when wounded below 40% HP.	特征：毒绿徽章；受伤至 HP 低于 40% 时激活。
+Mitochondrial Siphon  [Mutation Trait]	线粒体虹吸 [变异特性]
+Tell: Violet badge and tether to Aya when within drain range.	特征：紫色徽章，进入吸取范围时与 Aya 相连。
+Symbiotic Scavenger  [Mutation Trait]	共生清道夫 [变异特性]
+Tell: Amber-gold badge with overcharge pips above head.	特征：头顶琥珀金徽章，带过载标记。
+Bio-Resonant Pair  [Alpha Trait]	生物共鸣对 [头目特性]
+Tell: Paired violet badges linked by a resonant filament.	特征：成对紫色徽章，由共鸣丝线相连。
+Cryo-Static Shell  [EX Trait]	低温静电壳 [EX 特性]
+Tell: Ice-blue badge above enemy.	特征：敌人头顶冰蓝徽章。
+Hyper-Metabolic Frenzy  [EX Trait]	高代谢狂乱 [EX 特性]
+Tell: Crimson badge that flashes rapidly during Overdrive cycles.	特征：深红徽章，在超载周期内快速闪烁。
+Mitochondrial Lance  [Active Enemy Cast]	线粒体长枪 [敌人主动施放]
+Tell: Glowing amber floor beam & emitter halo charging toward Aya.	特征：发光琥珀地面光束与发射光环，朝 Aya 蓄力。
+Resonant Guard  [Active Enemy Cast]	共鸣护盾 [敌人主动施放]
+Tell: Continuous cyan energy beam and glowing floor ward on an ally.	特征：持续青色能量束，友军脚下有发光护阵。
+Forked Lance  [Chrysler EX Cast]	叉行长枪 [克莱斯勒 EX 施放]
+Tell: Twin V-shaped amber plasma lanes branching from the caster.	特征：施法者分出两道 V 形琥珀等离子通道。
+Inward Bloom  [Chrysler EX Cast]	内向绽放 [克莱斯勒 EX 施放]
+Tell: Two-beat emerald floor ring — outer band warns & pulses, then inner core.	特征：两拍翡翠地面环——外环预警并脉动，随后内环收束。
+Volatile & Carapace warm-up	易爆与甲壳预热
+Catalyst packs & Siphon PE play	催化敌群与虹吸 PE 演出
+Show or hide the minimap	显示或隐藏小地图
+, Easy rules	，简单规则
+, Medium rules	，中等规则
+Heat/Frost neutral %	热/霜 中立 %
+Damage vs enemies without a match.	对无属性匹配敌人的伤害。
+Heat/Frost weak %	热/霜 弱点 %
+Damage vs enemies weak to it.	对弱属性敌人的伤害。
+Heat/Frost resist %	热/霜 抗性 %
+Damage vs enemies that resist it.	对抗属性敌人的伤害。
+Heat+Frost best of two	热+霜 取较优
+Both on: the better one counts.	两者都开：取较优者生效。
+RoF 7 per-shot %	射速 7 单发 %
+Each of 7 shots (vanilla 18).	7 发中每发的比例（原版 18）。
+RoF 10 per-shot %	射速 10 单发 %
+Each of 10 shots (vanilla 13).	10 发中每发的比例（原版 13）。
+Installed RoF volley %	已装射速齐射 %
+RoF 5/7/10 mods: whole volley.	射速 5/7/10 模组：整轮齐射。
+G3A3 attack bonus	G3A3 攻击加成
+Added to the G3A3's attack.	加到 G3A3 的攻击上。
+M203 4 attack bonus	M203 4 攻击加成
+Added to the M203 4's attack.	加到 M203 4 的攻击上。
+Progression gun bonuses	进程枪械加成
+Weaker guns, Club 1: +5 to +25.	较弱的枪与棍棒 1：+5 至 +25。
+Attack All crowd cap %	全体攻击敌群上限 %
+Max HP lost a turn (100 = off).	每回合最多损失的最大 HP（100 = 关闭）。
+RoF mods: fast volleys	射速模组：快速齐射
+Installed RoF 5/7/10 fire fast.	已安装的射速 5/7/10 开火更快。
+Acid/Tranq vs resist %	酸/镇静 对抗性 %
+Chance vs resistant (vanilla 0).	对抗性敌人的几率（原版 0）。
+Acid/Tranq vs normal %	酸/镇静 对普通 %
+Chance vs others (vanilla 50).	对其他敌人的几率（原版 50）。
+Poison strength %	中毒强度 %
+Acid poison damage per tick.	酸中毒每跳伤害。
+Critical bonus points	会心加成点数
+Crit chance the effect adds (20).	该效果增加的会心几率（20）。
+Quickdraw bonus points	快速拔枪加成点数
+Added to the speed-stat chance.	加到速度属性几率上。
+Attack Down dmg taken %	攻击下降所受伤害 %
+Armor: damage Aya takes.	护甲：Aya 承受的伤害。
+Slow AT dmg taken %	减速时所受伤害 %
+Combine Medicine 4 and Full Cure for a healing cure.	合成药品 4 与全愈药，得到治疗型解药。
+Half-bar turns	半条回合
+Gold bar: chosen actions at half.	金条：指定行动只耗半条。
+Half bar: Items	半条：道具
+Use items from a half bar.	用半条行动使用道具。
+Half bar: PE quick powers	半条：PE 快速能力
+Quick powers cost half a bar.	快速能力只耗半条。
+Half bar: change weapon	半条：更换武器
+Swap weapons from a half bar.	用半条行动更换武器。
+Half bar: change armor	半条：更换护甲
+Swap armor from a half bar.	用半条行动更换护甲。
+Half bar: escape	半条：逃跑
+Try to escape from a half bar.	用半条行动尝试逃跑。
+Heal 1 % of max HP	治疗 1 最大 HP %
+0 = vanilla (+30 HP).	0 = 原版（+30 HP）。
+Heal 2 % of max HP	治疗 2 最大 HP %
+0 = vanilla (+60 HP).	0 = 原版（+60 HP）。
+Heal 3 % of max HP	治疗 3 最大 HP %
+0 = vanilla (+280 HP).	0 = 原版（+280 HP）。
+Scan: weak & strong	扫描：弱点与抗性
+Scan lists weaknesses and resists.	扫描会列出弱点与抗性。
+Medicine, ammo, Tools and Mod Catalog effects for Junk	用垃圾购买药品、弹药、工具与模组目录效果
+Buy back dismantled guns and armor	买回已拆解的枪械与护甲
+The original combat, unchanged.	原版战斗，未作改动。
+Bulwark	壁垒
+Channeler	引导者
+Striker	突击
+Knock an enemy below half its HP, or kill one while others remain, to gain 20% of your AT bar and 3 seconds of faster movement. While you rush, you take 20% more damage.	把敌人打到 HP 低于一半，或在仍有其他敌人时击杀一个，可获得 20% AT 槽与 3 秒移动加速。冲刺期间受到的伤害 +20%。
+While your AT bar charges you take 25% less damage, and that damage loads a counter: your next hits deal extra damage and win back up to half of it as HP. Waiting on a full AT bar, you take 15% more damage.	AT 槽蓄力期间受到的伤害 -25%，这部分伤害会积累反击：接下来的攻击造成额外伤害，并最多以 HP 回补其中一半。AT 槽满后待机时，受到的伤害 +15%。
+Gun hits deal 25% more at close range (inside the cyan ring shown while aiming). Further away, damage drops steadily, down to 25% less at the edge of your gun's range.	近距离（瞄准时显示的青色环内）枪击伤害 +25%。距离越远伤害逐步下降，在射程边缘降至 -25%。
+Each attack that damages an enemy charges your next support PE: 1 charge makes it half price, 2 make it free. At 2 charges a hit cracks the charge, and a second hit before you cast loses one.	每次对敌人造成伤害的攻击都会为下一个辅助 PE 充能：1 层半价，2 层免费。满 2 层时受击会击碎充能，施放前再受一次击则损失一层。
+Ranks reset; their BP value becomes upgrade-only BP.	等级重置；其 BP 价值转为仅升级 BP。
+All Cues	全部提示
+Impact Only	仅冲击
+EX Only	仅 EX
+Normal Only	仅普通
+All Regular Fights	全部常规战斗
+EX + Chrysler Focus	EX + 克莱斯勒重点
+Relentless	无情
+Standard	标准
+Less Stolen	减少被偷
+Lucky Find	幸运发现
+Medium Base	中型基地
+Outfits to buy or wear	可购买或穿着的服装
+Add a mod slot to a gun or armor	给枪械或护甲增加一个改装槽
+Convert skills to BP	把技能转为 BP
+Rares	稀有
+All Junk	全部垃圾
+O: back	O：返回
+ATK ALL	全体攻击
+ATK DN	攻击下降
+ATK UP	攻击上升
+AUTOCUR	自动治疗
+AUTOMED	自动用药
+BURST	爆发
+CRIT UP	会心提升
+CYANIDE	氰化物
+DARK	暗
+FROST	霜
+HEAT	热
+LUCKY	幸运
+MAX HP	最大 HP
+PE BRDN	PE 负担
+PE Burden Down	PE 负担下降
+QUICK	快速
+RND ROF	随机射速
+SALVAGE	回收
+SCAVENG	拾荒
+SLOW AT	减速
+STIFF	僵硬
+STL ATK	偷攻击
+STL DN	偷下降
+TRANQ	镇静
+ACID	酸
+BAG +1	背包 +1
+BAG +2	背包 +2
+BAG +4	背包 +4
+Bag +1	背包 +1
+Bag +2	背包 +2
+Bag +4	背包 +4
+2 CMDS	2 指令
+3 CMDS	3 指令
+2 Commands	2 指令
+3 Commands	3 指令
+Max HP Up	最大 HP 提升
+Critical Up	会心提升
+Critical	会心
+Counterattack	反击
+Quickdraw	快速拔枪
+Random Fire	随机开火
+Resist Confusion	抗混乱
+Resist Darkness	抗暗
+Resist Poison	抗中毒
+Resist Stiffness	抗僵硬
+Slower Active Time	行动时间变慢
+Steal on Attack	攻击时偷取
+Steal, half attack	偷取，攻击减半
+Rate of Fire 3	射速 3
+Rate of Fire 5	射速 5
+Rate of Fire 7	射速 7
+Rate of Fire 10	射速 10
+ROF 2	射速 2
+ROF 3	射速 3
+ROF 5	射速 5
+ROF 7	射速 7
+ROF 10	射速 10
+EnergyShot	能量弹
+FullRecover	完全恢复
+GeneHeal	基因治疗
+Heal1	治疗 1
+Heal2	治疗 2
+Heal3	治疗 3
+Salvager	回收者
+Scavenger	拾荒者
+P. Energy	P. 能量
+Heat	热
+Frost	霜
+Acid	酸
+Tranq	镇静
+Cyanide	氰化物
+Apex Dual-Trait Strains online	顶点双特性菌株上线
+Chain-blast Crucible & Active Casts	连锁爆破坩埚与主动施放
+Cryo-Static, Twin-Link & Casts	低温静电、双生连线与施放
+Twin-Link, Siphon & Resonant Guard	双生连线、虹吸与共鸣护盾
+Scavenger bounties & Frenzy rushers	拾荒者悬赏与狂乱冲锋者
+Mod Permit Card	模组许可证卡
+Saved	已保存
+Saved, older format	已保存（旧格式）
+PE Enhancements: Better AI	PE 强化：更好的 AI
+PE Enhancements: Mitochondrial Mutation	PE 强化：线粒体变异
+PE Enhancements: battle rewards	PE 强化：战斗奖励
+PE Enhancements: combat styles	PE 强化：战斗风格
+Neither	都不
+Off (default): vanilla combat. Pick a prototype combat style; it applies from the next battle. Change outside battle only.	关闭（默认）：原版战斗。选择一种原型战斗风格；下场战斗起生效。只能在战斗外更改。
+4 rapid hits or 1 heavy hit shatters for +20% dmg & slow	4 次快速命中或 1 次重击可击碎：伤害 +20% 并减速
+At full charge, a hit cracks it; a 2nd breaks one	充满时受击会出现裂纹；再受一次击会损失一层
+Bio-Resonant Pair	生物共鸣对
+Break an enemy below half or kill: +20% AT, 3 s speed	把敌人打到半血以下或击杀：+20% AT，3 秒加速
+Calcified Carapace	钙化甲壳
+Chrysler Building	克莱斯勒大厦
+Chrysler F1-10 Awakening	克莱斯勒 1-10 层：觉醒
+Chrysler F11-20 Neural Hive	克莱斯勒 11-20 层：神经蜂巢
+Chrysler F21-30 Predatory Biomass	克莱斯勒 21-30 层：掠食生物质
+Chrysler F31-40 Crystalline Strain	克莱斯勒 31-40 层：晶化菌株
+Chrysler F41-50 Volatile Crucible	克莱斯勒 41-50 层：易爆坩埚
+Chrysler F51-60 Resonance Ward	克莱斯勒 51-60 层：共鸣护阵
+Chrysler F61-77 Apex Strain	克莱斯勒 61-77 层：顶点菌株
+Close-range gun hits deal +25% damage	近距离枪击伤害 +25%
+Cryo-Static Shell	低温静电壳
+EX Day 1	EX 第 1 天
+EX Day 2	EX 第 2 天
+EX Day 3	EX 第 3 天
+EX Day 4	EX 第 4 天
+EX Day 5	EX 第 5 天
+EX Day 6	EX 第 6 天
+Echoes 20% damage to twin; defeat both within 4s for +20% PE	把 20% 伤害反弹给双生体；4 秒内击败两者可获得 +20% PE
+Emits spore aura below 40% HP; keep spacing or finish quickly	HP 低于 40% 时散发孢子光环；保持距离或尽快解决
+Empowers nearby allies; kill first to shock & slow the pack	强化附近友军；优先击杀可震慑并减速整群
+Every gun Aya holds	Aya 持有的每把枪
+Explodes on death; step clear or bait packmates into the blast	死亡时爆炸；及时躲开，或把同伴引到爆炸里
+Flank, Acid/Heat, close Shotgun, or Launcher shatters (+35%)	侧击、酸/热、近距离霰弹或榴弹可击碎（+35%）
+Forked Lance	叉行长枪
+Gains power from fallen allies; kill early or claim +20% PE bounty	从倒下的友军获得力量；尽早击杀或领取 +20% PE 赏金
+Guard below full AT; hit back to win HP back	AT 未满时防御；反击可回补 HP
+Gun damage drops with distance: -25% at max range	枪械伤害随距离下降：最大射程处 -25%
+Hits charge your next support PE: 1 = half, 2 = free	命中为下一个辅助 PE 充能：1 层半价，2 层免费
+Hold safe center gap between twin beams or shoot windup to Interrupt (+25%)	待在两道光束之间的安全缝隙，或在蓄力时射击打断（+25%）
+Hyper-Metabolic Frenzy	高代谢狂乱
+Inward Bloom	内向绽放
+Mitochondrial Lance	线粒体长枪
+Mitochondrial Siphon	线粒体虹吸
+Native combat	原生战斗
+Necrotic Bloom	坏死绽放
+No costume ability	无服装能力
+Outer emerald ring fires first, then inner — step across or Interrupt	外层翡翠环先触发，然后内层——跨过去或打断
+Resonant Guard	共鸣护盾
+Shoot the cyan-tether caster to break ward & Fracture ally (+25%)	射击青色连线的施法者可破除护阵并使友军断裂（+25%）
+Sidestep amber floor beam or shoot during windup to Interrupt (+25%)	侧移躲开琥珀地面光束，或在蓄力时射击打断（+25%）
+Sitting on a full AT bar: +15% damage taken	AT 槽满时待机：所受伤害 +15%
+Slows PE recovery nearby; kill for an instant +35% PE surge	减缓附近 PE 恢复；击杀可立即获得 +35% PE
+Surges in crimson Overdrive; shoot during Overdrive to crash & slow	在深红超载中爆发；超载期间射击可使其崩溃并减速
+Symbiotic Scavenger	共生清道夫
+Synaptic Catalyst	突触催化
+Volatile Rupture	易爆破裂
+While rushing you take 20% more damage	冲刺期间所受伤害 +20%

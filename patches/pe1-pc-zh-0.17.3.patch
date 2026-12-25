@@ -1,0 +1,3746 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 6065e64e2..2d3cd7938 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -217,6 +217,14 @@ else()
+         # The standalone Windows game must also work without MinGW runtime DLLs.
+         target_link_options(parasite-eve-pc PRIVATE -static)
+     endif()
++    if(WIN32)
++        # Explorer and the taskbar read the icon and version block from the executable itself.
++        enable_language(RC)
++        set(PE_WINDOWS_ICON "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/parasite-eve.ico")
++        configure_file(packaging/windows/parasite-eve.rc.in
++                       "${CMAKE_CURRENT_BINARY_DIR}/parasite-eve.rc" @ONLY)
++        target_sources(parasite-eve-pc PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/parasite-eve.rc")
++    endif()
+ endif()
+ target_include_directories(parasite-eve-pc PRIVATE include)
+ target_link_libraries(parasite-eve-pc PRIVATE psyz pe_download_deps ${CMAKE_DL_LIBS})
+diff --git a/mods/host/debug/pe_debug_save.c b/mods/host/debug/pe_debug_save.c
+index e4b80aa51..5a960b796 100644
+--- a/mods/host/debug/pe_debug_save.c
++++ b/mods/host/debug/pe_debug_save.c
+@@ -1,5 +1,6 @@
+ /* Debug-control save commands. See docs/DEBUG_CONTROL.md. */
+ #include "pe_debug_internal.h"
++#include "../ui/pe_ui.h"
+ #include <stdlib.h>
+ #include <string.h>
+ #include "pe_game.h"
+@@ -40,7 +41,7 @@ static int pe_ctl_companion(const char *card, char *out, size_t size) {
+     a = strrchr(mapped, '/');
+     b = strrchr(mapped, '\\');
+     base = !a ? b : !b ? a : a > b ? a : b;
+-    snprintf(out, size, "%s.%08x.pex", base ? base + 1 : mapped,
++    pe_fmt(out, size, "%s.%08x.pex", base ? base + 1 : mapped,
+              (unsigned)(link[4] | link[5] << 8 | link[6] << 16 | (unsigned)link[7] << 24));
+     snprintf(from, sizeof from, "%.*s.pe-ext/%s", base ? (int)(base - mapped + 1) : 0, mapped, out);
+     pe_debug_path(to, sizeof to, "companion.pex");
+diff --git a/mods/host/import/pe_imp_sha256.c b/mods/host/import/pe_imp_sha256.c
+index f4848548e..ddda9dded 100644
+--- a/mods/host/import/pe_imp_sha256.c
++++ b/mods/host/import/pe_imp_sha256.c
+@@ -1,6 +1,7 @@
+ /* SHA-256 (FIPS 180-4) for store keys: small and self-contained so the importer needs nothing
+  * the PS5 build doesn't already have. */
+ #include <stdio.h>
++#include "../ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_imp.h"
+@@ -47,6 +48,6 @@ int pe_imp_sha256_hex(const uint8_t *data, size_t size, char out[65]) {
+     for (int b = 0; b < 8; b++) tail[len - 1 - b] = (uint8_t)(bits >> (8 * b));
+     block(h, tail);
+     if (len == 128) block(h, tail + 64);
+-    for (int b = 0; b < 8; b++) snprintf(out + 8 * b, 9, "%08x", (unsigned)h[b]);
++    for (int b = 0; b < 8; b++) pe_fmt(out + 8 * b, 9, "%08x", (unsigned)h[b]);
+     return 0;
+ }
+diff --git a/mods/host/import/pe_imp_store.c b/mods/host/import/pe_imp_store.c
+index 4c207cacb..625170b48 100644
+--- a/mods/host/import/pe_imp_store.c
++++ b/mods/host/import/pe_imp_store.c
+@@ -8,6 +8,7 @@
+  * The store holds another game's data: it lives in the player's preferences and is never shared.
+  */
+ #include <stdio.h>
++#include "../ui/pe_ui.h"
+ #include <stdlib.h>
+ #include <string.h>
+ #ifdef _WIN32
+@@ -272,7 +273,7 @@ static void scan_file(Catalog *cat, const char *root, const char *label, PeImpDi
+     uint32_t size;
+     if (rd->xa == 1 ? pe_imp_disc_xa(d, i, &data, &size, why, sizeof why) : pe_imp_disc_read(d, i, &data, &size, why, sizeof why)) {
+         out->refused++;
+-        snprintf(out->last_error, sizeof out->last_error, "%s: %s", path, why);
++        pe_fmt(out->last_error, sizeof out->last_error, "%s: %s", path, why);
+         return;
+     }
+     uint8_t *companion = NULL;
+@@ -283,7 +284,7 @@ static void scan_file(Catalog *cat, const char *root, const char *label, PeImpDi
+         int index = rd->find_companion(d, path);
+         if (index >= 0 && pe_imp_disc_read(d, index, &companion, &companion_size, why, sizeof why)) {
+             out->refused++;
+-            snprintf(out->last_error, sizeof out->last_error, "%s: %s", path, why);
++            pe_fmt(out->last_error, sizeof out->last_error, "%s: %s", path, why);
+             free(data);
+             return;
+         }
+@@ -302,7 +303,7 @@ static void scan_file(Catalog *cat, const char *root, const char *label, PeImpDi
+         if (index < 0 || pe_imp_disc_size(d, index) == 0 ||
+             pe_imp_disc_read(d, index, &companion, &companion_size, why, sizeof why)) {
+             out->refused++;
+-            snprintf(out->last_error, sizeof out->last_error, "%s: can't read companion %s", path, name);
++            pe_fmt(out->last_error, sizeof out->last_error, "%s: can't read companion %s", path, name);
+             free(data);
+             return;
+         }
+@@ -447,7 +448,7 @@ static int store_file(Catalog *c, const char *root, const PeImpReader *rd, const
+         out->items += sink->items;
+     } else {
+         out->refused++;
+-        snprintf(out->last_error, sizeof out->last_error, "%s: %s", path, why[0] ? why : "store write failed");
++        pe_fmt(out->last_error, sizeof out->last_error, "%s: %s", path, why[0] ? why : "store write failed");
+     }
+     sink_free(sink);
+     free(sink);
+@@ -458,19 +459,19 @@ int pe_imp_scan(const char *root, const char *image, const char *game, PeImpScan
+     memset(out, 0, sizeof *out);
+     char why[200] = "";
+     PeImpDisc *d = pe_imp_disc_open(image, why, sizeof why);
+-    if (!d) { snprintf(out->last_error, sizeof out->last_error, "%s", why); return -1; }
++    if (!d) { pe_fmt(out->last_error, sizeof out->last_error, "%s", why); return -1; }
+     if (!game) game = pick_game(d);
+     if (!game) {
+-        snprintf(out->last_error, sizeof out->last_error, "%s: no reader recognises this disc", pe_imp_disc_label(d));
++        pe_fmt(out->last_error, sizeof out->last_error, "%s: no reader recognises this disc", pe_imp_disc_label(d));
+         pe_imp_disc_close(d);
+         return -1;
+     }
+-    snprintf(out->game, sizeof out->game, "%s", game);
++    pe_fmt(out->game, sizeof out->game, "%s", game);
+     char cat_path[PE_IMP_PATH_MAX], gdir[PE_IMP_PATH_MAX];
+     snprintf(gdir, sizeof gdir, "%s/%s", root, game);
+     snprintf(cat_path, sizeof cat_path, "%s/catalog.json", gdir);
+     if (pe_imp_mkdirs(gdir)) {
+-        snprintf(out->last_error, sizeof out->last_error, "can't create %s", gdir);
++        pe_fmt(out->last_error, sizeof out->last_error, "can't create %s", gdir);
+         pe_imp_disc_close(d);
+         return -1;
+     }
+@@ -495,7 +496,7 @@ int pe_imp_scan(const char *root, const char *image, const char *game, PeImpScan
+     int rc = cat_save(&cat, cat_path);
+     free(cat.e);
+     pe_imp_disc_close(d);
+-    if (rc) snprintf(out->last_error, sizeof out->last_error, "can't write %s", cat_path);
++    if (rc) pe_fmt(out->last_error, sizeof out->last_error, "can't write %s", cat_path);
+     return rc;
+ }
+ 
+diff --git a/mods/host/pe_debug_control.c b/mods/host/pe_debug_control.c
+index ae74d69a7..7ebf17e3b 100644
+--- a/mods/host/pe_debug_control.c
++++ b/mods/host/pe_debug_control.c
+@@ -1,6 +1,7 @@
+ /* Opt-in debug-control transport and module dispatch. Gameplay handlers live in debug/.
+  * Protocol and command documentation: docs/DEBUG_CONTROL.md. */
+ #include "debug/pe_debug_internal.h"
++#include "ui/pe_ui.h"
+ #include "pe_mod_host.h"
+ #include "pe_hooks.h"
+ #include <stdlib.h>
+@@ -22,7 +23,7 @@ void pe_debug_json_string(FILE *f, const char *s) {
+ }
+ 
+ void pe_debug_path(char *out, size_t size, const char *name) {
+-    snprintf(out, size, "%s/%s", s_dir, name);
++    pe_fmt(out, size, "%s/%s", s_dir, name);
+ }
+ 
+ /* What `snapshot` reports as the lead-up: commands ("> ...") and short answers, oldest dropped. */
+diff --git a/mods/host/pe_extension_store.c b/mods/host/pe_extension_store.c
+index a84d4f1e8..b065dcefd 100644
+--- a/mods/host/pe_extension_store.c
++++ b/mods/host/pe_extension_store.c
+@@ -1,6 +1,7 @@
+ #include <stdio.h>
+ #include <string.h>
+ #include <stdint.h>
++#include <errno.h>
+ #ifdef _WIN32
+ #include <direct.h>
+ #define PE_MKDIR(p) _mkdir(p)
+@@ -261,7 +262,7 @@ int pe_extension_stage(void) {
+     for (int tries = 0; tries < 256; ++tries) {
+         if (!gen || !paths(s_path, gen, dir, sizeof dir, file, sizeof file, &name)) return -1;
+         PE_MKDIR(dir);
+-        if ((f = fopen(file, "rb"))) {
++        if ((f = pe_file_open(file, "rb"))) {
+             fclose(f);
+             ++gen;
+             continue;
+@@ -273,12 +274,12 @@ int pe_extension_stage(void) {
+     unsigned total=encode(s_build,entries,bytes,n,gen,name,
+         !strcmp(s_committed_path,s_path)?s_generation:0);
+     if (snprintf(temp, sizeof temp, "%s.tmp.%lu", file, pe_profile_process()) >= (int)sizeof temp) return -1;
+-    f = fopen(temp, "wbx");
++    f = pe_file_open(temp, "wbx");
+     if (!f) return -1;
+     int ok = fwrite(s_build, 1, total, f) == total && pe_profile_flush(f);
+     if (fclose(f)) ok = 0;
+     if (!ok || !pe_file_publish_new(temp, file)) {
+-        remove(temp);
++        pe_file_remove(temp);
+         return -1;
+     }
+     memset(s_link, 0, sizeof s_link);
+@@ -324,7 +325,7 @@ static int validate_load(const char *path, const unsigned char *block, const uns
+         memcpy(s_pending, embedded, n);
+         ok = 1;
+     } else {
+-        FILE *f = fopen(file, "rb");
++        FILE *f = pe_file_open(file, "rb");
+         if (!f) return -1;
+         ok = fread(s_pending, 1, n, f) == n && fgetc(f) == EOF;
+         fclose(f);
+@@ -422,7 +423,7 @@ void pe_extension_apply_load(void) {
+ void pe_extension_committed(void) {
+     if (s_staged) {
+         if (!strcmp(s_committed_path, s_path)) {
+-            if (s_previous_file[0]) remove(s_previous_file);
++            if (s_previous_file[0]) pe_file_remove(s_previous_file);
+             if (s_generation) {
+                 char dir[4160];
+                 (void)paths(s_path, s_generation, dir, sizeof dir, s_previous_file, sizeof s_previous_file,
+@@ -437,7 +438,7 @@ void pe_extension_committed(void) {
+     }
+ }
+ void pe_extension_cancel(void) {
+-    if (s_staged && s_staged_path[0]) remove(s_staged_path);
++    if (s_staged && s_staged_path[0]) pe_file_remove(s_staged_path);
+     s_staged = 0;
+     s_staged_path[0] = 0;
+ }
+@@ -463,7 +464,7 @@ void pe_mod_save_cancelled(void) {
+ int pe_mod_save_publish(const char *temporary, const char *target) {
+     /* A staged companion belongs to s_path; a save with none has nothing to keep in step. */
+     if (!temporary || !target || (s_staged && strcmp(target, s_path))) return 0;
+-    FILE *f = fopen(temporary, "r+b");
++    FILE *f = pe_file_open(temporary, "r+b");
+     if (!f) return 0;
+     int ok = pe_profile_flush(f);
+     if (fclose(f)) ok = 0;
+@@ -511,25 +512,33 @@ int pe_checkpoint_unpack(const unsigned char *bytes,unsigned total,const char *b
+ }
+ int pe_checkpoint_write(const char *path,const unsigned char *block) {
+     unsigned char bytes[32+8192+PE_EXT_FILE_LIMIT];unsigned total;
+-    if(!path||pe_checkpoint_pack(bytes,sizeof bytes,&total,block))return -1;
++    if(!path||pe_checkpoint_pack(bytes,sizeof bytes,&total,block)) {
++        pe_log("checkpoint", "pack failed path=%s staged=%d", path?path:"(null)", s_staged?1:0);
++        return -1;
++    }
+     char temp[4224];
+     if(snprintf(temp,sizeof temp,"%s.tmp.%lu",path,pe_profile_process()) >= (int)sizeof temp)return -1;
+-    FILE *f=fopen(temp,"wbx");if(!f)return -1;
++    FILE *f=pe_file_open(temp,"wbx");
++    if(!f) { pe_log("checkpoint", "open failed errno=%d temp=%s", errno, temp); return -1; }
+     int ok=fwrite(bytes,1,total,f)==total&&pe_profile_flush(f);if(fclose(f))ok=0;
+-    if(ok)ok=pe_profile_replace(temp,path);if(!ok)remove(temp);
++    if(ok)ok=pe_profile_replace(temp,path);
++    if(!ok) {
++        pe_log("checkpoint", "write/replace failed ok_before_replace temp=%s", temp);
++        pe_file_remove(temp);
++    }
+     if(ok)pe_profile_transactions_committed();return ok?0:-1;
+ }
+ int pe_checkpoint_read(const char *path,const char *binding,unsigned char *block) {
+     unsigned char bytes[32+8192+PE_EXT_FILE_LIMIT];
+     s_pending_valid=0;s_pending_size=0;
+     if(!path||!binding||!block)return -1;
+-    FILE *f=fopen(path,"rb");if(!f)return -1;
++    FILE *f=pe_file_open(path,"rb");if(!f)return -1;
+     unsigned total=(unsigned)fread(bytes,1,sizeof bytes,f);
+     int ok=!ferror(f)&&fgetc(f)==EOF;fclose(f);
+     return ok?pe_checkpoint_unpack(bytes,total,binding,block):-1;
+ }
+ static int file_exists(const char *path) {
+-    FILE *f=path?fopen(path,"rb"):NULL;
++    FILE *f=path?pe_file_open(path,"rb"):NULL;
+     if(f)fclose(f);
+     return f!=NULL;
+ }
+@@ -539,7 +548,7 @@ int pe_checkpoint_slot_state(const char *checkpoint,const char *legacy) {
+ }
+ int pe_checkpoint_read_legacy(const char *path,unsigned char *block) {
+     unsigned char bytes[8192];
+-    FILE *f=path&&block?fopen(path,"rb"):NULL;
++    FILE *f=path&&block?pe_file_open(path,"rb"):NULL;
+     if(!f)return -1;
+     int ok=fread(bytes,1,sizeof bytes,f)==sizeof bytes&&fgetc(f)==EOF&&!ferror(f);
+     fclose(f);
+diff --git a/mods/host/pe_file_io.h b/mods/host/pe_file_io.h
+index 627e20248..71ef801d1 100644
+--- a/mods/host/pe_file_io.h
++++ b/mods/host/pe_file_io.h
+@@ -1,24 +1,77 @@
+ #ifndef PE_FILE_IO_H
+ #define PE_FILE_IO_H
+-/* Private platform boundary for checked, staged profile writes. */
++/* Private platform boundary for checked, staged profile writes.
++ *
++ * Every path in the program is UTF-8. Windows' ANSI entry points (fopen, MoveFileExA,
++ * GetFileAttributesA) map those bytes through the ANSI code page instead, so a file under a
++ * folder whose name isn't representable there — a Chinese install folder, for one — cannot be
++ * opened, renamed or replaced. Convert to UTF-16 and use the wide entry points on Windows. */
+ #include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
+ #ifdef _WIN32
+ #define WIN32_LEAN_AND_MEAN
+ #include <windows.h>
+ #include <io.h>
++#include <wchar.h>
++
++/* UTF-8 -> UTF-16LE, freed with free(). NULL when the path isn't valid UTF-8. */
++static wchar_t *pe_wide(const char *utf8) {
++    int n;
++    wchar_t *wide;
++    if (!utf8) return NULL;
++    n = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, NULL, 0);
++    if (n <= 0) return NULL;
++    wide = (wchar_t *)malloc(sizeof(wchar_t) * (size_t)n);
++    if (!wide) return NULL;
++    if (!MultiByteToWideChar(CP_UTF8, 0, utf8, -1, wide, n)) {
++        free(wide);
++        return NULL;
++    }
++    return wide;
++}
++static FILE *pe_file_open(const char *path, const char *mode) {
++    wchar_t *wide_path = pe_wide(path), *wide_mode = pe_wide(mode);
++    FILE *file = wide_path && wide_mode ? _wfopen(wide_path, wide_mode) : NULL;
++    free(wide_path);
++    free(wide_mode);
++    return file;
++}
++static int pe_file_remove(const char *path) {
++    wchar_t *wide = pe_wide(path);
++    int ok = wide ? _wremove(wide) == 0 : 0;
++    free(wide);
++    return ok;
++}
+ static unsigned long pe_profile_process(void) { return GetCurrentProcessId(); }
+ static int pe_profile_target_ok(const char *p) {
+-    DWORD a = GetFileAttributesA(p);
+-    return a == INVALID_FILE_ATTRIBUTES || !(a & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY));
++    wchar_t *wide = pe_wide(p);
++    DWORD a = wide ? GetFileAttributesW(wide) : INVALID_FILE_ATTRIBUTES;
++    int ok = a == INVALID_FILE_ATTRIBUTES || !(a & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY));
++    free(wide);
++    return ok;
+ }
+ static int pe_profile_flush(FILE *f) { return !ferror(f) && !fflush(f) && !_commit(_fileno(f)); }
+-static int pe_file_publish_new(const char *a,const char *b){return MoveFileExA(a,b,MOVEFILE_WRITE_THROUGH)!=0;}
++static int pe_file_publish_new(const char *a, const char *b) {
++    wchar_t *wide_a = pe_wide(a), *wide_b = pe_wide(b);
++    int ok = wide_a && wide_b && MoveFileExW(wide_a, wide_b, MOVEFILE_WRITE_THROUGH);
++    free(wide_a);
++    free(wide_b);
++    return ok;
++}
+ static int pe_profile_replace(const char *a, const char *b) {
+-    return MoveFileExA(a, b, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
++    wchar_t *wide_a = pe_wide(a), *wide_b = pe_wide(b);
++    int ok = wide_a && wide_b &&
++             MoveFileExW(wide_a, wide_b, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
++    free(wide_a);
++    free(wide_b);
++    return ok;
+ }
+ #else
+ #include <unistd.h>
+ #include <sys/stat.h>
++static FILE *pe_file_open(const char *path, const char *mode) { return fopen(path, mode); }
++static int pe_file_remove(const char *path) { return remove(path) == 0; }
+ static unsigned long pe_profile_process(void) { return (unsigned long)getpid(); }
+ static int pe_profile_target_ok(const char *p) { struct stat s; return stat(p, &s) || S_ISREG(s.st_mode); }
+ static int pe_profile_flush(FILE *f) { return !ferror(f) && !fflush(f) && !fsync(fileno(f)); }
+diff --git a/mods/host/pe_mod_host.c b/mods/host/pe_mod_host.c
+index e96dd5a37..f597bcd86 100644
+--- a/mods/host/pe_mod_host.c
++++ b/mods/host/pe_mod_host.c
+@@ -5,6 +5,7 @@
+  * order, and the Mods panel is installed for interactive runs. Hooks before
+  * that do nothing. */
+ #include <stdarg.h>
++#include "ui/pe_ui.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -13,6 +14,7 @@
+ #endif
+ 
+ #include "pe_game.h"
++#include "pe_utf8_file.h"
+ #include "pe_chrysler_save.h"
+ #include "pe_main_menu.h"
+ #include "pe_mod_host.h"
+@@ -73,7 +75,7 @@ static FILE *s_log;
+ /* ---- files and log ---- */
+ 
+ int pe_mod_path(char *out, size_t size, const char *file) {
+-    int n = snprintf(out, size, "%s%s", s_prefs_dir, file);
++    int n = pe_fmt(out, size, "%s%s", s_prefs_dir, file);
+     return n > 0 && (size_t)n < size ? 0 : -1;
+ }
+ 
+@@ -105,7 +107,7 @@ void pe_log(const char *tag, const char *fmt, ...) {
+         /* Keep play events in the same opt-in session as CRT and mod output. */
+         (void)path;
+ #else
+-        if (pe_mod_path(path, sizeof(path), "pe_play.log") == 0) { play = fopen(path, "a"); }
++        if (pe_mod_path(path, sizeof(path), "pe_play.log") == 0) { play = PeUtf8_Fopen(path, "a"); }
+ #endif
+     }
+     if (play) {
+@@ -319,7 +321,7 @@ static int pe_manage_requested(int i, unsigned visiting) {
+ void pe_mod_manage_refresh(void) {
+     static int logged_all=-1,logged_mods[PE_MAX_MODS];
+     static unsigned log_budget=64;
+-    static const char *const now[]={"running","Off","dependency blocked","failed to start","Off (master was Off)","Off (another mod runs alone)"};
++    static const char *const now[]={"运行中","关","依赖未满足","启动失败","关（总开关为关）","关（另一模组独占运行）"};
+     int i,pending=0,changed;
+     if(!s_manage_ready)return;
+     changed=logged_all!=s_all_on;
+@@ -328,10 +330,10 @@ void pe_mod_manage_refresh(void) {
+         if(s_mod_on[i]!=s_boot_mod_on[i])pending=1;
+         if(s_mod_on[i]!=logged_mods[i])changed=1;
+     }
+-    snprintf(s_all_note,sizeof(s_all_note),"Master now: %s. Next launch: %s. %s",s_boot_all?"On":"Off",s_all_on?"On":"Off",pending?"Restart game to apply.":"No pending change.");
++    snprintf(s_all_note,sizeof(s_all_note),"总开关 当前：%s。下次启动：%s。%s",s_boot_all?"开":"关",s_all_on?"开":"关",pending?"重启游戏后生效。":"没有待应用的更改。");
+     for(i=0;i<s_manage_count;i++) {
+         int requested=pe_manage_requested(i,0);
+-        snprintf(s_mod_note[i],sizeof(s_mod_note[i]),"%s %s. Now: %s. Next launch: %s. %s",s_mods[i]->id,s_mods[i]->version,now[s_boot_state[i]],requested?"enabled":(!s_all_on&&pe_mod_needs_master(s_mods[i])?"master Off":(!s_mod_on[i]?"Off":"dependency blocked")),pending?"Restart game to apply.":"Startup activation; settings do not hot-start mods.");
++        snprintf(s_mod_note[i],sizeof(s_mod_note[i]),"%s %s。当前：%s。下次启动：%s。%s",s_mods[i]->id,s_mods[i]->version,now[s_boot_state[i]],requested?"已启用":(!s_all_on&&pe_mod_needs_master(s_mods[i])?"总开关为关":(!s_mod_on[i]?"关":"依赖未满足")),pending?"重启游戏后生效。":"启动时激活；设置无法热启动模组。");
+     }
+ #ifdef PE_PS5_PLUGINS
+     if(changed && log_budget) {
+@@ -493,7 +495,7 @@ static void pe_host_start(const PeHookInit *init) {
+     }
+ #ifndef PE_PS5_PLUGINS
+     if (pe_mod_path(log_path, sizeof(log_path), "pe_mods.log") == 0)
+-        s_log = fopen(log_path, "w");
++        s_log = PeUtf8_Fopen(log_path, "w");
+ #else
+     /* PS5 diagnostics already reach stderr and its per-launch session sink.
+      * Do not truncate a second shared log behind the manager's back. */
+@@ -741,7 +743,7 @@ void pe_mod_crash_describe(char *out, size_t size, int on_game_thread) {
+     int i, depth = s_call_depth < PE_MAX_CALLS ? s_call_depth : PE_MAX_CALLS;
+ #define PE_OUT(...) \
+     do { \
+-        int w_ = n < size ? snprintf(out + n, size - n, __VA_ARGS__) : 0; \
++        int w_ = n < size ? pe_fmt(out + n, size - n, __VA_ARGS__) : 0; \
+         if (w_ > 0) n += (size_t)w_ < size - n ? (size_t)w_ : size - n - 1; \
+     } while (0)
+ 
+diff --git a/mods/host/pe_mod_menu.c b/mods/host/pe_mod_menu.c
+index 0374b0ca2..cb1073357 100644
+--- a/mods/host/pe_mod_menu.c
++++ b/mods/host/pe_mod_menu.c
+@@ -5,11 +5,13 @@
+  * registers; it is written when the panel closes. Lines for rows that no
+  * longer exist are kept, so turning a mod off never loses its settings. */
+ #include <stdio.h>
++#include "ui/pe_ui.h"
+ #include <stdlib.h>
+ #include <string.h>
+ #include <SDL3/SDL.h>
+ 
+ #include "pe_mod_host.h"
++#include "pe_utf8_file.h"
+ #include "pe_mod_menu.h"
+ 
+ enum { PE_MAX_ROWS = 512, PE_MAX_TICKS = 64, PE_MAX_SAVED = 1024 };
+@@ -30,8 +32,8 @@ static int s_saved_count;
+ /* ---- settings file ---- */
+ 
+ static void pe_row_key(const PeMenuRow *row, char *out, size_t size) {
+-    if (row->key) snprintf(out, size, "%s", row->key);
+-    else snprintf(out, size, "%s/%s", row->page, row->label);
++    if (row->key) pe_fmt(out, size, "%s", row->key);
++    else pe_fmt(out, size, "%s/%s", row->page, row->label);
+ }
+ 
+ static PeSaved *pe_saved_find(const char *key) {
+@@ -44,7 +46,7 @@ static PeSaved *pe_saved_find(const char *key) {
+ void pe_menu_load_settings(void) {
+     char path[1100], line[256];
+     FILE *f;
+-    if (pe_mod_path(path, sizeof(path), "pe_mods.ini") != 0 || !(f = fopen(path, "r"))) return;
++    if (pe_mod_path(path, sizeof(path), "pe_mods.ini") != 0 || !(f = PeUtf8_Fopen(path, "r"))) return;
+     while (fgets(line, sizeof(line), f) && s_saved_count < PE_MAX_SAVED) {
+         char *eq = strrchr(line, '=');
+         if (!eq || line[0] == '#') continue;
+@@ -423,16 +425,16 @@ void pe_menu_row_value_text(PeMenuRow *row, char *out, unsigned size) {
+     /* An inactive mod's rows that read the game show that it is off, not stale numbers. */
+     if (!pe_menu_row_active(row) && (row->kind == PE_ROW_LIVE_INT || row->kind == PE_ROW_LIVE_CHOICE ||
+                                      row->kind == PE_ROW_ACTION)) {
+-        snprintf(out, size, "Off");
++        pe_fmt(out, size, "Off");
+         return;
+     }
+     pe_mod_call_begin(row->mod_id, "F1 row", row->label);
+     switch (row->kind) {
+     case PE_ROW_TOGGLE:
+-        snprintf(out, size, "%s", *row->value ? "On" : "Off");
++        pe_fmt(out, size, "%s", *row->value ? "On" : "Off");
+         break;
+     case PE_ROW_ACTION:
+-        snprintf(out, size, "Run");
++        pe_fmt(out, size, "Run");
+         break;
+     case PE_ROW_CHOICE:
+     case PE_ROW_LIVE_CHOICE:
+@@ -440,27 +442,27 @@ void pe_menu_row_value_text(PeMenuRow *row, char *out, unsigned size) {
+         if (row->count_fn) {
+             unsigned n = row->count_fn();
+             if (n > row->count) n = row->count;
+-            snprintf(out, size, "%s", v >= 0 && (unsigned)v < n ? row->name_fn((unsigned)v) : "?");
++            pe_fmt(out, size, "%s", v >= 0 && (unsigned)v < n ? row->name_fn((unsigned)v) : "?");
+             break;
+         }
+-        snprintf(out, size, "%s", v >= 0 && (unsigned)v < row->count ? row->names[v] : "?");
++        pe_fmt(out, size, "%s", v >= 0 && (unsigned)v < row->count ? row->names[v] : "?");
+         break;
+     case PE_ROW_INT:
+-        snprintf(out, size, "%d", *row->value);
++        pe_fmt(out, size, "%d", *row->value);
+         break;
+     case PE_ROW_LIVE_INT:
+-        snprintf(out, size, "%d", row->get());
++        pe_fmt(out, size, "%d", row->get());
+         break;
+     case PE_ROW_DYNAMIC_CHOICE:
+-        if (pe_dynamic_count(row) == 0) snprintf(out, size, "(none)");
+-        else snprintf(out, size, "%s", row->name_fn((unsigned)*row->value));
++        if (pe_dynamic_count(row) == 0) pe_fmt(out, size, "(none)");
++        else pe_fmt(out, size, "%s", row->name_fn((unsigned)*row->value));
+         break;
+     case PE_ROW_INFO:
+         out[0] = '\0';
+         row->text_fn(out, size);
+         break;
+     case PE_ROW_DIGITS:
+-        snprintf(out, size, "%0*d", (int)row->count, *row->value);
++        pe_fmt(out, size, "%0*d", (int)row->count, *row->value);
+         break;
+     }
+     pe_mod_call_end();
+diff --git a/mods/host/pe_mod_panel.c b/mods/host/pe_mod_panel.c
+index e5ff7e5ce..d56ec559f 100644
+--- a/mods/host/pe_mod_panel.c
++++ b/mods/host/pe_mod_panel.c
+@@ -207,28 +207,30 @@ static const char *pe_help_text(void) {
+         description = info && info->description ? info->description : "Open this page.";
+         off = !pe_page_active(e->page);
+     }
+-    if (!off) return description;
+-    description = pe_l10n_ui(description);
+-    snprintf(text, sizeof text, "%s%s", PE_OFF_NOTE, description);   /* browse and set up, nothing runs */
++    if (!off) return pe_ui_translate(description);
++    /* Translate the note and the text apart, so the pack's table can cover each. */
++    description = pe_ui_translate(description);
++    pe_fmt(text, sizeof text, "%s %s",
++             pe_ui_translate("Off: turn it on in Manage mods, then restart."), description);
+     return text;
+ }
+ 
+ static const char *pe_key_hints(void) {
+ #ifdef PE_PS5_PLUGINS
+-    return "D-pad select/change   Cross open   Circle back   L1+R1+Touchpad close";
++    return pe_ui_translate("D-pad select/change   Cross open   Circle back   L1+R1+Touchpad close");
+ #endif
+     const Entry *e = pe_selected();
+-    const char *back = pe_at_top() ? "Esc close" : "Esc back";
+-    static char hints[128];
++    const char *back = pe_ui_translate(pe_at_top() ? "Esc close" : "Esc back");
++    static char hints[192];
+     const char *action = "";
+-    if (e && e->row < 0) action = "Enter open";
++    if (e && e->row < 0) action = pe_ui_translate("Enter open");
+     else if (e && pe_menu_row(e->row)->kind == PE_ROW_DIGITS) {
+-        if (s_edit.row == e->row) return "0-9 type   Left/Right digit   Up/Down change   Enter done   Esc cancel";
+-        action = "Enter edit   C copy   Ctrl+V paste";
++        if (s_edit.row == e->row) return pe_ui_translate("0-9 type   Left/Right digit   Up/Down change   Enter done   Esc cancel");
++        action = pe_ui_translate("Enter edit   C copy   Ctrl+V paste");
+     }
+-    else if (e && pe_menu_row(e->row)->kind == PE_ROW_ACTION) action = "Enter run";
+-    else if (e && pe_menu_row_adjustable(pe_menu_row(e->row))) action = "Left/Right change";
+-    snprintf(hints, sizeof hints, pe_l10n_ui("Up/Down select   %s%s%s   F1 close"), action, *action ? "   " : "", back);
++    else if (e && pe_menu_row(e->row)->kind == PE_ROW_ACTION) action = pe_ui_translate("Enter run");
++    else if (e && pe_menu_row_adjustable(pe_menu_row(e->row))) action = pe_ui_translate("Left/Right change");
++    snprintf(hints, sizeof hints, pe_ui_translate("Up/Down select   %s%s%s   F1 close"), action, *action ? "   " : "", back);
+     return hints;
+ }
+ 
+@@ -335,6 +337,7 @@ static float pe_spaced_width(const char *text, float em, float track) {
+ 
+ static void pe_spaced(float x, float baseline, float em, float track, const char *text, PeColor c, PeAlign align) {
+     char one[8];
++    text = pe_ui_translate(text);          /* whole string first: it is drawn per code point */
+     if (align != PE_ALIGN_LEFT) x -= pe_spaced_width(text, em, track) * (align == PE_ALIGN_CENTRE ? 0.5f : 1.0f);
+     while (*text) {
+         const char *next = text;
+@@ -355,32 +358,57 @@ static void pe_upper(char *out, size_t size, const char *in) {
+     out[i] = '\0';
+ }
+ 
+-/* Word-wrap `text` into up to `lines` lines of at most `width` pixels at `em`; the last line takes the rest. */
++/* Word-wrap `text` into up to `lines` lines of at most `width` pixels at `em`; the last line takes the rest.
++ * Measured per UTF-8 code point so Chinese wraps between characters; Latin still prefers the last space. */
+ static void pe_wrapped(float x, float baseline, float step, float width, float em, int lines, const char *text, PeColor c) {
+-    char line[320];
++    char line[512];
+     int n;
++
++    text = pe_ui_translate(text);
+     for (n = 0; n < lines && *text; ++n) {
+-        size_t fit = 0, i = 0;
+-        if (n < lines - 1)
+-            for (;;) {
+-                size_t next = i;
+-                while (text[next] && text[next] != ' ') ++next;
+-                if (next >= sizeof line) break;
+-                memcpy(line, text, next);
+-                line[next] = '\0';
+-                if (fit && pe_ui_text_width(line, em) > width) break;
+-                fit = next;
+-                if (!text[next]) break;
+-                i = next + 1;
++        size_t used = 0, spaceUsed = 0;
++        const char *scan = text, *lastSpace = NULL;
++
++        while (*scan && used + 8 < sizeof line) {
++            const char *prev = scan;
++            size_t length;
++
++            pe_utf8_next(&scan);
++            length = (size_t)(scan - prev);
++            memcpy(line + used, prev, length);
++            used += length;
++            line[used] = '\0';
++            if (length == 1 && *prev == ' ') {
++                lastSpace = scan;
++                spaceUsed = used;
+             }
+-        else
+-            fit = strlen(text);
+-        if (fit >= sizeof line) fit = sizeof line - 1;
+-        if (!fit) fit = strlen(text) < sizeof line - 1 ? strlen(text) : sizeof line - 1;
+-        memcpy(line, text, fit);
+-        line[fit] = '\0';
++            if (used > length && pe_ui_text_width(line, em) > width) {
++                if (lastSpace && spaceUsed > length) {
++                    used = spaceUsed;
++                    line[used] = '\0';
++                    scan = lastSpace;
++                } else {
++                    used -= length;
++                    line[used] = '\0';
++                    scan = prev;
++                }
++                break;
++            }
++        }
++        if (n == lines - 1) {                 /* the last line takes the rest */
++            while (*scan && used + 8 < sizeof line) {
++                const char *prev = scan;
++                size_t length;
++
++                pe_utf8_next(&scan);
++                length = (size_t)(scan - prev);
++                memcpy(line + used, prev, length);
++                used += length;
++                line[used] = '\0';
++            }
++        }
+         pe_ui_draw_text(&s_surface, x, baseline + step * (float)n, em, line, c, PE_ALIGN_LEFT);
+-        text += fit;
++        text = scan;
+         while (*text == ' ') ++text;
+     }
+ }
+@@ -572,7 +600,7 @@ static void pe_paint(int w, int h) {
+             pe_upper(page, sizeof page, pe_l10n_ui(strrchr(s_panel.path, '/') + 1));
+             room -= pe_spaced_width(page, 14 * s, 3 * s) + 32 * s;
+         }
+-        if (!s_panel.path[0]) snprintf(text, sizeof text, "MODS");
++        if (!s_panel.path[0]) pe_fmt(text, sizeof text, "MODS");
+         else {
+             char top[96];
+             snprintf(top, sizeof top, "%.*s", (int)strcspn(s_panel.path, "/"), s_panel.path);
+diff --git a/mods/host/pe_save.c b/mods/host/pe_save.c
+index e863c69fc..a5708e2c8 100644
+--- a/mods/host/pe_save.c
++++ b/mods/host/pe_save.c
+@@ -1,5 +1,6 @@
+ /* Mods' per-save data, kept by the host. See pe_save.h. */
+ #include <stdio.h>
++#include "ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_game.h"
+@@ -723,7 +724,7 @@ void pe_save_crash_describe(char *out, size_t size, size_t *used) {
+ #define PE_OUT(...)                                                              \
+     do {                                                                         \
+         if (*used < size) {                                                      \
+-            int w_ = snprintf(out + *used, size - *used, __VA_ARGS__);           \
++            int w_ = pe_fmt(out + *used, size - *used, __VA_ARGS__);           \
+             if (w_ > 0) *used += (size_t)w_ < size - *used ? (size_t)w_ : size - *used - 1; \
+         }                                                                        \
+     } while (0)
+diff --git a/mods/host/pe_utf8_file.h b/mods/host/pe_utf8_file.h
+new file mode 100644
+index 000000000..ae45a78be
+--- /dev/null
++++ b/mods/host/pe_utf8_file.h
+@@ -0,0 +1,30 @@
++#ifndef PE_UTF8_FILE_H
++#define PE_UTF8_FILE_H
++/* Opening a file by a UTF-8 path on Windows.
++ *
++ * Windows' narrow fopen maps the path through the ANSI code page, so any folder whose name
++ * isn't representable there (a Chinese install folder, for one) fails to open even though the
++ * path is valid UTF-8 everywhere else in the program. Turn the path into UTF-16 and use _wfopen
++ * there; elsewhere plain fopen is already UTF-8. */
++#include <stddef.h>
++#include <stdio.h>
++#include <string.h>
++
++#if defined(_WIN32)
++#include <SDL3/SDL.h>
++static FILE *PeUtf8_Fopen(const char *path, const char *mode) {
++    wchar_t *wide_path, *wide_mode;
++    FILE *file;
++
++    wide_path = (wchar_t *)SDL_iconv_string("UTF-16LE", "UTF-8", path, strlen(path) + 1);
++    wide_mode = (wchar_t *)SDL_iconv_string("UTF-16LE", "UTF-8", mode, strlen(mode) + 1);
++    file = wide_path && wide_mode ? _wfopen(wide_path, wide_mode) : NULL;
++    SDL_free(wide_path);
++    SDL_free(wide_mode);
++    return file;
++}
++#else
++static FILE *PeUtf8_Fopen(const char *path, const char *mode) { return fopen(path, mode); }
++#endif
++
++#endif
+diff --git a/mods/host/pe_viewer.c b/mods/host/pe_viewer.c
+index 24863d315..faad3fbed 100644
+--- a/mods/host/pe_viewer.c
++++ b/mods/host/pe_viewer.c
+@@ -1,5 +1,6 @@
+ /* A model viewer for a menu screen (pe_viewer.h). */
+ #include "pe_viewer.h"
++#include "ui/pe_ui.h"
+ 
+ #include <stdio.h>
+ #include <string.h>
+@@ -180,11 +181,11 @@ int pe_viewer_help_pages(const PeViewer *v, int l2r2_in_box) {
+ void pe_viewer_help(const PeViewer *v, int l2r2_in_box, int page, char *out, size_t size) {
+     (void)l2r2_in_box;
+     if (page == 0)
+-        snprintf(out, size, "%s", pe_l10n_ui(v->stage.fullscreen ? "Left Right: Turn   Triangle: Back" : "Left Right: Turn   Triangle: View"));
+-    else if (page == 1) snprintf(out, size, "%s", pe_l10n_ui("Square: Pause   Start: Front view"));
++        pe_fmt(out, size, "%s", pe_l10n_ui(v->stage.fullscreen ? "Left Right: Turn   Triangle: Back" : "Left Right: Turn   Triangle: View"));
++    else if (page == 1) pe_fmt(out, size, "%s", pe_l10n_ui("Square: Pause   Start: Front view"));
+     else {
+         int count = 1;
+         const int index = pe_stage_anim(&v->stage, &count, NULL);
+-        snprintf(out, size, "%s   %d / %d", pe_l10n_ui("L2 R2: Animation"), index + 1, count);
++        pe_fmt(out, size, "%s   %d / %d", pe_l10n_ui("L2 R2: Animation"), index + 1, count);
+     }
+ }
+diff --git a/mods/host/ui/pe_ui.h b/mods/host/ui/pe_ui.h
+index 4f31776ce..32060faf1 100644
+--- a/mods/host/ui/pe_ui.h
++++ b/mods/host/ui/pe_ui.h
+@@ -28,6 +28,12 @@ void pe_ui_surface_finish(PeSurface *s);            /* sets the solid texel */
+ void pe_ui_surface_free(PeSurface *s);
+ void pe_ui_fill_rect(PeSurface *s, int x, int y, int w, int h, PeColor c);
+ void pe_ui_fill_round_rect(PeSurface *s, float x, float y, float w, float h, float r, PeColor c);
++/* Source text in the panel's language (Chinese from the pack's ui_zh.tsv), or as given. */
++const char *pe_ui_translate(const char *text);
++/* snprintf that translates the format string first, so a value assembled at run time
++ * ("%d calls, %d problem(s)") is localized through the same table as fixed text.
++ * Same arguments and return value as snprintf. */
++int pe_fmt(char *out, unsigned size, const char *fmt, ...);
+ float pe_ui_text_width(const char *text, float em);
+ void pe_ui_draw_text(PeSurface *s, float x, float baseline, float em, const char *text, PeColor c, PeAlign align);
+ 
+diff --git a/mods/host/ui/pe_ui_raster.c b/mods/host/ui/pe_ui_raster.c
+index ed392a422..0310e32b1 100644
+--- a/mods/host/ui/pe_ui_raster.c
++++ b/mods/host/ui/pe_ui_raster.c
+@@ -1,7 +1,10 @@
+ /* CPU drawing for the mod host's UI: rounded boxes and text into an RGBA surface. */
+ #include <math.h>
++#include <stdarg.h>
++#include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <SDL3/SDL.h>
+ 
+ #define STBTT_STATIC
+ #define STB_TRUETYPE_IMPLEMENTATION
+@@ -12,6 +15,112 @@
+ #include "pe_utf8.h"
+ #include "pe_localize.h"
+ 
++static stbtt_fontinfo s_font;
++static int s_font_state;
++
++/* Chinese for the mod panel: the same font and table the settings menu uses, so the
++ * portable pack translates both with one file and needs nothing installed. */
++static stbtt_fontinfo s_cjk;
++static unsigned char *s_cjk_data;
++static int s_cjk_state;
++static char *s_zh_data;
++static const char *s_zh_en[1600];
++static const char *s_zh_zh[1600];
++static int s_zh_count;
++static int s_zh_state;
++
++static void *pe_ui_asset(const char *name, size_t limit, size_t *size_out) {
++    char path[4096];
++    const char *base = SDL_GetBasePath();
++    SDL_IOStream *io;
++    Sint64 size;
++    void *data;
++
++    if (!base || !*base) return NULL;
++    if (snprintf(path, sizeof(path), "%s%s", base, name) >= (int)sizeof(path)) return NULL;
++    io = SDL_IOFromFile(path, "rb");
++    if (!io) return NULL;
++    size = SDL_GetIOSize(io);
++    if (size <= 0 || (size_t)size > limit) { SDL_CloseIO(io); return NULL; }
++    data = malloc((size_t)size + 1);
++    if (!data) { SDL_CloseIO(io); return NULL; }
++    SDL_SeekIO(io, 0, SDL_IO_SEEK_SET);
++    if (!SDL_ReadIO(io, data, (size_t)size)) { free(data); SDL_CloseIO(io); return NULL; }
++    SDL_CloseIO(io);
++    ((char *)data)[size] = '\0';
++    if (size_out) *size_out = (size_t)size;
++    return data;
++}
++
++static int pe_ui_cjk_ready(void) {
++    size_t size = 0;
++    int offset;
++
++    if (s_cjk_state) return s_cjk_state > 0;
++    s_cjk_state = -1;
++    s_cjk_data = pe_ui_asset("fonts/ui_cjk.ttf", 96u << 20, &size);
++    if (!s_cjk_data) return 0;
++    offset = stbtt_GetFontOffsetForIndex(s_cjk_data, 0);
++    if (offset < 0 || (size_t)offset >= size || !stbtt_InitFont(&s_cjk, s_cjk_data, offset)) {
++        free(s_cjk_data);
++        s_cjk_data = NULL;
++        return 0;
++    }
++    s_cjk_state = 1;
++    return 1;
++}
++
++static int pe_ui_zh_ready(void) {
++    char *line;
++    size_t size = 0;
++
++    if (s_zh_state) return s_zh_state > 0;
++    s_zh_state = -1;
++    s_zh_data = pe_ui_asset("fonts/ui_zh.tsv", 4u << 20, &size);
++    if (!s_zh_data) return 0;
++    line = s_zh_data;
++    while (*line && s_zh_count < (int)(sizeof(s_zh_en) / sizeof(s_zh_en[0]))) {
++        char *tab, *next = strchr(line, '\n');
++        if (next) *next++ = '\0';
++        tab = strchr(line, '\t');
++        if (tab) {
++            *tab++ = '\0';
++            s_zh_en[s_zh_count] = line;
++            s_zh_zh[s_zh_count] = tab;
++            ++s_zh_count;
++        }
++        if (!next) break;
++        line = next;
++    }
++    s_zh_state = s_zh_count > 0 ? 1 : -1;
++    return s_zh_state > 0;
++}
++
++static int pe_ui_ascii_fold(const char *a, const char *b) {
++    for (; *a && *b; ++a, ++b) {
++        char x = *a, y = *b;
++        if (x >= 'A' && x <= 'Z') x = (char)(x - 'A' + 'a');
++        if (y >= 'A' && y <= 'Z') y = (char)(y - 'A' + 'a');
++        if (x != y) return 0;
++    }
++    return *a == *b;
++}
++
++static const char *pe_ui_zh(const char *text) {
++    if (!text || !*text || !pe_ui_zh_ready()) return text;
++    for (int i = 0; i < s_zh_count; ++i)
++        if (!strcmp(s_zh_en[i], text)) return s_zh_zh[i];
++    for (int i = 0; i < s_zh_count; ++i)
++        if (pe_ui_ascii_fold(s_zh_en[i], text)) return s_zh_zh[i];
++    return text;
++}
++
++static stbtt_fontinfo *pe_ui_font_for(unsigned cp) {
++    if (cp < 0x80) return &s_font;
++    if (pe_ui_cjk_ready() && stbtt_FindGlyphIndex(&s_cjk, (int)cp)) return &s_cjk;
++    return &s_font;
++}
++
+ const PeColor pe_ui_panel = {0.075f, 0.082f, 0.102f, 0.96f};
+ const PeColor pe_ui_border = {1.0f, 1.0f, 1.0f, 0.10f};
+ const PeColor pe_ui_accent = {0.86f, 0.36f, 0.30f, 1.0f}; /* red, so it never looks like Settings */
+@@ -20,8 +129,6 @@ const PeColor pe_ui_muted = {0.60f, 0.65f, 0.73f, 1.0f};
+ 
+ PeColor pe_ui_alpha(PeColor c, float a) { c.a = a; return c; }
+ 
+-static stbtt_fontinfo s_font;
+-static int s_font_state;
+ 
+ int pe_ui_font_ready(void) {
+     int offset;
+@@ -93,33 +200,54 @@ void pe_ui_fill_round_rect(PeSurface *s, float x, float y, float w, float h, flo
+     }
+ }
+ 
++const char *pe_ui_translate(const char *text) {
++    return pe_ui_zh(pe_l10n_ui(text));
++}
++
++int pe_fmt(char *out, unsigned size, const char *fmt, ...) {
++    va_list args;
++    int n;
++    va_start(args, fmt);
++    n = vsnprintf(out, size, pe_ui_translate(fmt), args);
++    va_end(args);
++    return n;
++}
++
+ float pe_ui_text_width(const char *text, float em) {
+-    text = pe_l10n_ui(text);
+-    const float scale = stbtt_ScaleForMappingEmToPixels(&s_font, em);
+     float width = 0.0f;
++
++    text = pe_ui_zh(pe_l10n_ui(text));
+     while (*text) {
++        unsigned cp = pe_utf8_next(&text);
++        stbtt_fontinfo *font = pe_ui_font_for(cp);
++        float scale = stbtt_ScaleForMappingEmToPixels(font, em);
+         int advance, bearing;
+-        stbtt_GetCodepointHMetrics(&s_font, (int)pe_utf8_next(&text), &advance, &bearing);
++
++        stbtt_GetCodepointHMetrics(font, (int)cp, &advance, &bearing);
+         width += (float)advance * scale;
+     }
+     return width;
+ }
+ 
+ void pe_ui_draw_text(PeSurface *s, float x, float baseline, float em, const char *text, PeColor c, PeAlign align) {
+-    text = pe_l10n_ui(text);
+     enum { GLYPH_MAX = 256 };
+     static uint8_t glyph[GLYPH_MAX * GLYPH_MAX];
+-    const float scale = stbtt_ScaleForMappingEmToPixels(&s_font, em);
+     const float width = pe_ui_text_width(text, em);
++
++    text = pe_ui_zh(pe_l10n_ui(text));
+     x -= align == PE_ALIGN_CENTRE ? width * 0.5f : align == PE_ALIGN_RIGHT ? width : 0.0f;
+     while (*text) {
+-        int cp = (int)pe_utf8_next(&text), advance, bearing, x0, y0, x1, y1, gx, gy;
+-        stbtt_GetCodepointHMetrics(&s_font, cp, &advance, &bearing);
+-        stbtt_GetCodepointBitmapBox(&s_font, cp, scale, scale, &x0, &y0, &x1, &y1);
++        unsigned cp = pe_utf8_next(&text);
++        stbtt_fontinfo *font = pe_ui_font_for(cp);
++        float scale = stbtt_ScaleForMappingEmToPixels(font, em);
++        int advance, bearing, x0, y0, x1, y1, gx, gy;
++
++        stbtt_GetCodepointHMetrics(font, (int)cp, &advance, &bearing);
++        stbtt_GetCodepointBitmapBox(font, (int)cp, scale, scale, &x0, &y0, &x1, &y1);
+         if (x1 > x0 && y1 > y0 && x1 - x0 <= GLYPH_MAX && y1 - y0 <= GLYPH_MAX) {
+             const int gw = x1 - x0, gh = y1 - y0;
+             const int ox = (int)floorf(x + 0.5f) + x0, oy = (int)floorf(baseline + 0.5f) + y0;
+-            stbtt_MakeCodepointBitmap(&s_font, glyph, gw, gh, gw, scale, scale, cp);
++            stbtt_MakeCodepointBitmap(font, glyph, gw, gh, gw, scale, scale, (int)cp);
+             for (gy = 0; gy < gh; gy++)
+                 for (gx = 0; gx < gw; gx++)
+                     if (glyph[gy * gw + gx]) pe_blend(s, ox + gx, oy + gy, c, glyph[gy * gw + gx] / 255.0f);
+diff --git a/mods/pe_bp/bp_config.c b/mods/pe_bp/bp_config.c
+index b67eb369b..1483dbaaf 100644
+--- a/mods/pe_bp/bp_config.c
++++ b/mods/pe_bp/bp_config.c
+@@ -1,10 +1,11 @@
+ #include "bp_config.h"
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ int bp_config_valid(unsigned flags){return (flags&~BP_FEATURE_ALL)==0;}
+ unsigned bp_preset_flags(int preset){static const unsigned flags[]={BP_FEATURE_RESPEC,BP_FEATURE_ALL,BP_FEATURE_RESISTANCE|BP_FEATURE_FORTITUDE|BP_FEATURE_RESPEC,BP_FEATURE_MASTERY|BP_FEATURE_RESPEC};return preset>=0&&preset<BP_PRESET_CUSTOM?flags[preset]:BP_FEATURE_ALL;}
+ int bp_config_preset(unsigned flags){for(int i=0;i<BP_PRESET_CUSTOM;i++)if(bp_preset_flags(i)==flags)return i;return BP_PRESET_CUSTOM;}
+ const char *bp_preset_name(unsigned preset){static const char *const names[]={"Vanilla + QoL","Enhanced","Resistance Only","Mastery Only","Custom"};return preset<BP_PRESET_COUNT?names[preset]:"Custom";}
+ void bp_config_changes(unsigned before,unsigned after,char *out,size_t n){
+- if(before==after){snprintf(out,n,"No changes");return;}
+- snprintf(out,n,"Resist %s, Fort %s, Mastery %s, Respec %s",after&1?"On":"Off",after&2?"On":"Off",after&4?"On":"Off",after&8?"On":"Off");
++ if(before==after){pe_fmt(out,n,"No changes");return;}
++ pe_fmt(out,n,"Resist %s, Fort %s, Mastery %s, Respec %s",after&1?"On":"Off",after&2?"On":"Off",after&4?"On":"Off",after&8?"On":"Off");
+ }
+diff --git a/mods/pe_bp/bp_quote.c b/mods/pe_bp/bp_quote.c
+index 7f35ab2fa..052bcbdbb 100644
+--- a/mods/pe_bp/bp_quote.c
++++ b/mods/pe_bp/bp_quote.c
+@@ -1,5 +1,6 @@
+ /* Requests, quotes and the write plan (bp_quote.h). */
+ #include "bp_quote.h"
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -52,15 +53,15 @@ int bp_request_parse(const char *id, BpRequest *r) {
+ }
+ void bp_request_format(const BpRequest *r, char *out, size_t n) {
+     switch (r->kind) {
+-    case BP_REQ_GEAR: snprintf(out, n, "buy.gear.%d.%d", r->a, r->b); break;
+-    case BP_REQ_AYA: snprintf(out, n, "buy.aya.%d", r->a); break;
+-    case BP_REQ_DEFENSE: snprintf(out, n, "buy.def.%d", r->a); break;
+-    case BP_REQ_MASTERY: snprintf(out, n, "buy.line.%d", r->a); break;
+-    case BP_REQ_RESET_DEFENSE: snprintf(out, n, "reset.def.%d", r->a); break;
+-    case BP_REQ_RESET_MASTERY: snprintf(out, n, "reset.line.%d", r->a); break;
+-    case BP_REQ_RESET_ALL: snprintf(out, n, "reset.all"); break;
+-    case BP_REQ_FORT_MODE: snprintf(out, n, "set.fort.%d", r->a); break;
+-    default: snprintf(out, n, "none"); break;
++    case BP_REQ_GEAR: pe_fmt(out, n, "buy.gear.%d.%d", r->a, r->b); break;
++    case BP_REQ_AYA: pe_fmt(out, n, "buy.aya.%d", r->a); break;
++    case BP_REQ_DEFENSE: pe_fmt(out, n, "buy.def.%d", r->a); break;
++    case BP_REQ_MASTERY: pe_fmt(out, n, "buy.line.%d", r->a); break;
++    case BP_REQ_RESET_DEFENSE: pe_fmt(out, n, "reset.def.%d", r->a); break;
++    case BP_REQ_RESET_MASTERY: pe_fmt(out, n, "reset.line.%d", r->a); break;
++    case BP_REQ_RESET_ALL: pe_fmt(out, n, "reset.all"); break;
++    case BP_REQ_FORT_MODE: pe_fmt(out, n, "set.fort.%d", r->a); break;
++    default: pe_fmt(out, n, "none"); break;
+     }
+ }
+ 
+diff --git a/mods/pe_bp/bp_txn.c b/mods/pe_bp/bp_txn.c
+index cd41178bd..939cac60c 100644
+--- a/mods/pe_bp/bp_txn.c
++++ b/mods/pe_bp/bp_txn.c
+@@ -1,4 +1,5 @@
+ #include "bp_txn.h"
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <string.h>
+ 
+@@ -52,20 +53,20 @@ BpResult bp_preview(const BpGameOps *ops, const char *id) {
+ 
+ void bp_result_text(const BpResult *r, const BpSnapshot *s, char *out, size_t n) {
+     const BpRequest *q = &r->request;
+-    if (r->error) { snprintf(out, n, "%s - nothing changed", bp_error_text(r->error)); return; }
++    if (r->error) { pe_fmt(out, n, "%s - nothing changed", bp_error_text(r->error)); return; }
+     switch (q->kind) {
+     case BP_REQ_GEAR: case BP_REQ_AYA:
+-        snprintf(out, n, "Upgraded. %u BP left", s ? s->bp : r->quote.bp_after); break;
++        pe_fmt(out, n, "Upgraded. %u BP left", s ? s->bp : r->quote.bp_after); break;
+     case BP_REQ_DEFENSE:
+-        snprintf(out, n, "%s rank %d. %u BP left", bp_defense_def(q->a)->name, r->quote.rank_after, r->quote.bp_after); break;
++        pe_fmt(out, n, "%s rank %d. %u BP left", bp_defense_def(q->a)->name, r->quote.rank_after, r->quote.bp_after); break;
+     case BP_REQ_MASTERY:
+-        snprintf(out, n, "%s rank %d. %u BP left", bp_line_def(q->a)->name, r->quote.rank_after, r->quote.bp_after); break;
++        pe_fmt(out, n, "%s rank %d. %u BP left", bp_line_def(q->a)->name, r->quote.rank_after, r->quote.bp_after); break;
+     case BP_REQ_RESET_DEFENSE: case BP_REQ_RESET_MASTERY: case BP_REQ_RESET_ALL:
+         if (r->quote.pool_refund)
+-            snprintf(out, n, "Refunded %u BP (%u upgrade-only) for %u Junk", r->quote.bp_refund, r->quote.pool_refund, r->quote.junk_fee);
+-        else snprintf(out, n, "Refunded %u BP for %u Junk", r->quote.bp_refund, r->quote.junk_fee);
++            pe_fmt(out, n, "Refunded %u BP (%u upgrade-only) for %u Junk", r->quote.bp_refund, r->quote.pool_refund, r->quote.junk_fee);
++        else pe_fmt(out, n, "Refunded %u BP for %u Junk", r->quote.bp_refund, r->quote.junk_fee);
+         break;
+-    case BP_REQ_FORT_MODE: snprintf(out, n, "Fortitude setting changed"); break;
+-    default: snprintf(out, n, "Done"); break;
++    case BP_REQ_FORT_MODE: pe_fmt(out, n, "Fortitude setting changed"); break;
++    default: pe_fmt(out, n, "Done"); break;
+     }
+ }
+diff --git a/mods/pe_bp/pe_bp_menu.c b/mods/pe_bp/pe_bp_menu.c
+index d73b78132..c765c3837 100644
+--- a/mods/pe_bp/pe_bp_menu.c
++++ b/mods/pe_bp/pe_bp_menu.c
+@@ -1,5 +1,6 @@
+ /* BP-owned profile settings. Draft edits never touch save investments or another mod. */
+ #include "pe_bp_screens.h"
++#include "../host/ui/pe_ui.h"
+ #include "pe_bp_settings.h"
+ #include "pe_mod_host.h"
+ #include "pe_mod_menu.h"
+@@ -18,7 +19,7 @@ static void carry_text(char *out,unsigned n){
+         "Ranks reset. Unspent BP carries (the game's own rule).",
+         "Ranks carry; refunding them later gives upgrade-only BP.",
+         "Ranks reset; their BP value becomes upgrade-only BP."};
+-    snprintf(out,n,"%s",what[pe_bp_settings_carry_mode()]);
++    pe_fmt(out,n,"%s",what[pe_bp_settings_carry_mode()]);
+ }
+ static unsigned draft_flags=BP_FEATURE_ALL,custom_flags=BP_FEATURE_ALL;
+ static int custom_selected;
+@@ -36,26 +37,26 @@ FEATURE(resistance,BP_FEATURE_RESISTANCE)
+ FEATURE(fortitude,BP_FEATURE_FORTITUDE)
+ FEATURE(mastery,BP_FEATURE_MASTERY)
+ FEATURE(respec,BP_FEATURE_RESPEC)
+-static void current_text(char *out,unsigned n){snprintf(out,n,"%s%s",bp_preset_name((unsigned)bp_config_preset((unsigned)active_flags)),pe_mod_active("pe_bp")?"":" (paused)");}
+-static void changes_text(char *out,unsigned n){snprintf(out,n,"Resistance %s > %s; Mastery %s > %s",active_flags&1?"On":"Off",draft_flags&1?"On":"Off",active_flags&4?"On":"Off",draft_flags&4?"On":"Off");}
+-static void extras_text(char *out,unsigned n){snprintf(out,n,"Fortitude %s > %s; Respec %s > %s",active_flags&2?"On":"Off",draft_flags&2?"On":"Off",active_flags&8?"On":"Off",draft_flags&8?"On":"Off");}
++static void current_text(char *out,unsigned n){pe_fmt(out,n,"%s%s",bp_preset_name((unsigned)bp_config_preset((unsigned)active_flags)),pe_mod_active("pe_bp")?"":" (paused)");}
++static void changes_text(char *out,unsigned n){pe_fmt(out,n,"Resistance %s > %s; Mastery %s > %s",active_flags&1?"On":"Off",draft_flags&1?"On":"Off",active_flags&4?"On":"Off",draft_flags&4?"On":"Off");}
++static void extras_text(char *out,unsigned n){pe_fmt(out,n,"Fortitude %s > %s; Respec %s > %s",active_flags&2?"On":"Off",draft_flags&2?"On":"Off",active_flags&8?"On":"Off",draft_flags&8?"On":"Off");}
+ static void retained_text(char *out,unsigned n){
+     const PeBpScreensApi *api=pe_service_get("bp_screens",1);BpSnapshot s;unsigned retained=0;
+     if(api&&api->snapshot(&s)){
+         for(int i=0;i<BP_DEFENSE_TRACKS;++i)if(!(draft_flags&bp_track_feature(i)))retained+=bp_track_spent(i,s.rec.defense[i]);
+         if(!(draft_flags&BP_FEATURE_MASTERY))for(int i=0;i<BP_MASTERY_LINES;++i)retained+=bp_line_spent(i,s.rec.mastery[i]);
+     }
+-    snprintf(out,n,"%u BP retained; no refund",retained);
++    pe_fmt(out,n,"%u BP retained; no refund",retained);
+ }
+-static void scope_text(char *out,unsigned n){snprintf(out,n,"Profile rules; investments stay in each save");}
+-static void policy_text(char *out,unsigned n){snprintf(out,n,"Off pauses effects; ranks and BP investment stay");}
++static void scope_text(char *out,unsigned n){pe_fmt(out,n,"Profile rules; investments stay in each save");}
++static void policy_text(char *out,unsigned n){pe_fmt(out,n,"Off pauses effects; ranks and BP investment stay");}
+ static void guide_text(char *out,unsigned n){
+     const char *text=guide_index>=0&&guide_index<5?guide_advice[guide_index]:guide_advice[0];
+     if(guide_index==3&&!(active_flags&BP_FEATURE_MASTERY))text="PE Mastery is off. Enable it to use Mastery advice.";
+-    snprintf(out,n,"%s",text);
++    pe_fmt(out,n,"%s",text);
+ }
+-static void upgrades_text(char *out,unsigned n){snprintf(out,n,"Aya's menu > BP");}
+-static void refunds_text(char *out,unsigned n){snprintf(out,n,"Wayne > Workshop > Reset BP");}
++static void upgrades_text(char *out,unsigned n){pe_fmt(out,n,"Aya's menu > BP");}
++static void refunds_text(char *out,unsigned n){pe_fmt(out,n,"Wayne > Workshop > Reset BP");}
+ static void apply_now(void){
+     char question[96],summary[192];unsigned requested=draft_flags;
+     if(!ready||!pe_mod_data_available("pe_bp")){pe_toast("BP settings are unavailable; nothing changed");return;}
+diff --git a/mods/pe_catalog/pe_catalog_menu.c b/mods/pe_catalog/pe_catalog_menu.c
+index c55fdb42d..78099775f 100644
+--- a/mods/pe_catalog/pe_catalog_menu.c
++++ b/mods/pe_catalog/pe_catalog_menu.c
+@@ -1,6 +1,7 @@
+ /* Aya's Mod Catalog: native Tune Up-style panels. Drawing and viewport math
+  * are separate modules; all mutations and dry runs remain pe_catalog's rules. */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdlib.h>
+ #include <string.h>
+ #include "pe_catalog_mod.h"
+@@ -82,13 +83,13 @@ static void cat_board_row(int row) {
+ }
+ static void cat_review_text(int row, char *out, size_t size) {
+     int n = s_cat.removed_count ? s_cat.removed_count : 1;
+-    if (row==0) snprintf(out,size,"%s",s_cat.ask_effect ? pe_l10n_ui(pe_cat_effect_name(s_cat.ask_which,s_cat.ask_effect)) : pe_l10n_ui("Remove effect"));
+-    else if (row==1) snprintf(out,size,pe_l10n_ui("Junk: %u"),(unsigned)s_cat.ask_price);
+-    else if (row==2) snprintf(out,size,"%s",s_cat.ask_effect && pe_cat_needs_tool(s_cat.ask_which,s_cat.ask_effect) ? pe_l10n_ui("Tool / Kit needed") : pe_l10n_ui("No Tool needed"));
+-    else if (row==3) snprintf(out,size,pe_l10n_ui("After: %u"),(unsigned)(s_cat.ask_junk-s_cat.ask_price));
+-    else if (row==4) snprintf(out,size,"%s",pe_l10n_ui("Removes:"));
+-    else if (row<5+n) snprintf(out,size,"%s",s_cat.removed_count ? pe_l10n_ui(pe_cat_effect_name(s_cat.ask_which,s_cat.removed[row-5])) : pe_l10n_ui("Nothing"));
+-    else snprintf(out,size,"%s",pe_l10n_ui("X yes/no  O back"));
++    if (row==0) pe_fmt(out,size,"%s",s_cat.ask_effect ? pe_l10n_ui(pe_cat_effect_name(s_cat.ask_which,s_cat.ask_effect)) : pe_l10n_ui("Remove effect"));
++    else if (row==1) pe_fmt(out,size,pe_l10n_ui("Junk: %u"),(unsigned)s_cat.ask_price);
++    else if (row==2) pe_fmt(out,size,"%s",s_cat.ask_effect && pe_cat_needs_tool(s_cat.ask_which,s_cat.ask_effect) ? pe_l10n_ui("Tool / Kit needed") : pe_l10n_ui("No Tool needed"));
++    else if (row==3) pe_fmt(out,size,pe_l10n_ui("After: %u"),(unsigned)(s_cat.ask_junk-s_cat.ask_price));
++    else if (row==4) pe_fmt(out,size,"%s",pe_l10n_ui("Removes:"));
++    else if (row<5+n) pe_fmt(out,size,"%s",s_cat.removed_count ? pe_l10n_ui(pe_cat_effect_name(s_cat.ask_which,s_cat.removed[row-5])) : pe_l10n_ui("Nothing"));
++    else pe_fmt(out,size,"%s",pe_l10n_ui("X yes/no  O back"));
+ }
+ static void cat_review_row(int row) {
+     if(row==0 && s_cat.ask_effect) {
+diff --git a/mods/pe_catalog/pe_catalog_pages.c b/mods/pe_catalog/pe_catalog_pages.c
+index b0859dc14..496569097 100644
+--- a/mods/pe_catalog/pe_catalog_pages.c
++++ b/mods/pe_catalog/pe_catalog_pages.c
+@@ -11,6 +11,7 @@
+  * slot if free, else the first free one).
+  */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ 
+ #include "pe_catalog.h"
+ #include "pe_catalog_mod.h"
+@@ -112,10 +113,10 @@ static void pe_price_text(char *out, unsigned size) {
+     const int e = pe_grid_effect();
+     if (!e) { out[0] = '\0'; return; }
+     if (pe_cat_unlocked(s_target, e))
+-        snprintf(out, size, "%s %d%s", pe_l10n_ui(pe_cat_effect_name(s_target, e)), pe_cat_tier_price(pe_cat_effect_tier(s_target, e)),
++        pe_fmt(out, size, "%s %d%s", pe_l10n_ui(pe_cat_effect_name(s_target, e)), pe_cat_tier_price(pe_cat_effect_tier(s_target, e)),
+                  pe_cat_needs_tool(s_target, e) ? pe_l10n_ui("+TOOL") : "");
+-    else if (pe_game_loaded() && pe_seen(s_target, e)) snprintf(out, size, pe_l10n_ui("%s: DISMANTLE"), pe_l10n_ui(pe_cat_effect_name(s_target, e)));
+-    else snprintf(out, size, "%s", pe_l10n_ui("NOT FOUND YET"));
++    else if (pe_game_loaded() && pe_seen(s_target, e)) pe_fmt(out, size, pe_l10n_ui("%s: DISMANTLE"), pe_l10n_ui(pe_cat_effect_name(s_target, e)));
++    else pe_fmt(out, size, "%s", pe_l10n_ui("NOT FOUND YET"));
+ }
+ 
+ static void pe_replaces_text(char *out, unsigned size) {
+@@ -123,29 +124,29 @@ static void pe_replaces_text(char *out, unsigned size) {
+     const ItemDataRecord *rec = pe_target();
+     const int n = rec ? pe_cat_mod_count(rec) : 0, e = pe_grid_effect();
+     int k;
+-    if (!rec || n <= 0 || s_slot_choice < 0 || s_slot_choice >= n) { snprintf(out, size, "-"); return; }
+-    if ((rec->tailData[s_slot_choice] & 0x1F) == e) { snprintf(out, size, "%s", pe_l10n_ui("ALREADY THERE")); return; }
++    if (!rec || n <= 0 || s_slot_choice < 0 || s_slot_choice >= n) { pe_fmt(out, size, "-"); return; }
++    if ((rec->tailData[s_slot_choice] & 0x1F) == e) { pe_fmt(out, size, "%s", pe_l10n_ui("ALREADY THERE")); return; }
+     k = pe_cat_replaces(s_target, s_slot_choice, e, taken, 2);
+-    if (k == 2) snprintf(out, size, "%s, %s", pe_l10n_ui(pe_cat_effect_name(s_target, taken[0])), pe_l10n_ui(pe_cat_effect_name(s_target, taken[1])));
+-    else if (k == 1) snprintf(out, size, "%s", pe_l10n_ui(pe_cat_effect_name(s_target, taken[0])));
+-    else snprintf(out, size, "%s", pe_l10n_ui("NOTHING (EMPTY SLOT)"));
++    if (k == 2) pe_fmt(out, size, "%s, %s", pe_l10n_ui(pe_cat_effect_name(s_target, taken[0])), pe_l10n_ui(pe_cat_effect_name(s_target, taken[1])));
++    else if (k == 1) pe_fmt(out, size, "%s", pe_l10n_ui(pe_cat_effect_name(s_target, taken[0])));
++    else pe_fmt(out, size, "%s", pe_l10n_ui("NOTHING (EMPTY SLOT)"));
+ }
+ 
+-static void pe_junk_text(char *out, unsigned size) { snprintf(out, size, "%u", (unsigned)pe_catw_junk()); }
+-static void pe_result_text(char *out, unsigned size) { snprintf(out, size, "%s", pe_cat_last_said()); }
++static void pe_junk_text(char *out, unsigned size) { pe_fmt(out, size, "%u", (unsigned)pe_catw_junk()); }
++static void pe_result_text(char *out, unsigned size) { pe_fmt(out, size, "%s", pe_cat_last_said()); }
+ 
+ static void pe_gives_text(char *out, unsigned size) {
+     int fresh = 0;
+     const uint32_t pays = pe_dismantle_selected_payout(&fresh);
+-    if (!pays) snprintf(out, size, "-");
+-    else snprintf(out, size, pe_l10n_ui("%u Junk, %d new effect%s"), (unsigned)pays, fresh, fresh == 1 ? "" : "s");
++    if (!pays) pe_fmt(out, size, "-");
++    else pe_fmt(out, size, pe_l10n_ui("%u Junk, %d new effect%s"), (unsigned)pays, fresh, fresh == 1 ? "" : "s");
+ }
+ 
+ static void pe_cost_text(char *out, unsigned size) {
+     const int i = *pe_rebuild_choice();
+     const uint32_t cost = i >= 0 && i < pe_rebuild_count() ? pe_rebuild_price_index(i) : 0;
+-    if (!cost) snprintf(out, size, "-");
+-    else snprintf(out, size, pe_l10n_ui("%u Junk"), (unsigned)cost);
++    if (!cost) pe_fmt(out, size, "-");
++    else pe_fmt(out, size, pe_l10n_ui("%u Junk"), (unsigned)cost);
+ }
+ 
+ /* ---- actions ---- */
+diff --git a/mods/pe_catalog/pe_discard_dismantle.c b/mods/pe_catalog/pe_discard_dismantle.c
+index a96cec258..26f11a0dd 100644
+--- a/mods/pe_catalog/pe_discard_dismantle.c
++++ b/mods/pe_catalog/pe_discard_dismantle.c
+@@ -13,6 +13,7 @@
+  * The equipped gun and armor, and the last Club, keep the plain Discard.
+  */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_catalog.h"
+@@ -109,10 +110,10 @@ static void pe_reword(MenuWidgetNode *child) {
+     char text[4][48];
+     u8 suffix[48];
+     int i, width = 0;
+-    snprintf(text[0], sizeof text[0], pe_l10n_ui(": %u Junk, %d mod%s recovered, rebuildable"), junk, mods, mods == 1 ? "" : "s");
+-    snprintf(text[1], sizeof text[1], pe_l10n_ui(": %u Junk, %d mod%s recovered"), junk, mods, mods == 1 ? "" : "s");
+-    snprintf(text[2], sizeof text[2], pe_l10n_ui(": %u Junk, rebuildable"), junk);
+-    snprintf(text[3], sizeof text[3], pe_l10n_ui(": %u Junk"), junk);
++    pe_fmt(text[0], sizeof text[0], pe_l10n_ui(": %u Junk, %d mod%s recovered, rebuildable"), junk, mods, mods == 1 ? "" : "s");
++    pe_fmt(text[1], sizeof text[1], pe_l10n_ui(": %u Junk, %d mod%s recovered"), junk, mods, mods == 1 ? "" : "s");
++    pe_fmt(text[2], sizeof text[2], pe_l10n_ui(": %u Junk, rebuildable"), junk);
++    pe_fmt(text[3], sizeof text[3], pe_l10n_ui(": %u Junk"), junk);
+     for (i = mods ? 0 : 2; i < 4; ++i) {
+         if (name) Text_CopyFFTerminatedBytes(g_MenuItemLabelBuffer, (u8 *)name);
+         else g_MenuItemLabelBuffer[0] = 0xFF;
+diff --git a/mods/pe_challenges/pe_ch_run.c b/mods/pe_challenges/pe_ch_run.c
+index 6e3f21990..2c64d1608 100644
+--- a/mods/pe_challenges/pe_ch_run.c
++++ b/mods/pe_challenges/pe_ch_run.c
+@@ -12,6 +12,7 @@
+  * Nothing is ever blocked otherwise.
+  */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ #include <SDL3/SDL.h>
+ 
+@@ -90,10 +91,10 @@ void pe_ch_names(unsigned mask, char *out, unsigned size) {
+     for (unsigned i = 0; i < g_ch_def_count && used + 1 < size; ++i) {
+         const PeChallengeDef *d = g_ch_defs[i];
+         if (!(mask & CH_BIT(d->id))) continue;
+-        used += (size_t)snprintf(out + used, size - used, "%s%s", used ? ", " : "", d->short_name);
++        used += (size_t)pe_fmt(out + used, size - used, "%s%s", used ? ", " : "", d->short_name);
+         if (used >= size) used = size - 1;
+     }
+-    if (!out[0]) snprintf(out, size, "None");
++    if (!out[0]) pe_fmt(out, size, "None");
+ }
+ 
+ static uint32_t pe_new_run_id(void) {
+diff --git a/mods/pe_challenges/pe_ch_screen.c b/mods/pe_challenges/pe_ch_screen.c
+index ada1e3db4..d45e42bc4 100644
+--- a/mods/pe_challenges/pe_ch_screen.c
++++ b/mods/pe_challenges/pe_ch_screen.c
+@@ -16,6 +16,7 @@
+  * treats rows 4 and 5 as a debug jump to bonus points, so Cross on our row never reaches it.
+  */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ #include <time.h>
+ 
+@@ -94,24 +95,24 @@ static void pe_wrapped(char *out, size_t size, const char *ascii, int width, int
+     while (at < len) {
+         size_t next = at;
+         while (next < len && ascii[next] != ' ') ++next;
+-        snprintf(buf, sizeof buf, "%.*s", (int)next, ascii);
++        pe_fmt(buf, sizeof buf, "%.*s", (int)next, ascii);
+         if (fit && pe_width(buf) > width) break;
+         fit = next;
+         at = next + 1;
+     }
+-    if (line == 0) snprintf(out, size, "%.*s", (int)fit, ascii);
+-    else snprintf(out, size, "%s", fit < len ? ascii + fit + 1 : "");
++    if (line == 0) pe_fmt(out, size, "%.*s", (int)fit, ascii);
++    else pe_fmt(out, size, "%s", fit < len ? ascii + fit + 1 : "");
+ }
+ 
+ static void pe_time(char *out, size_t size, unsigned s) {
+-    snprintf(out, size, "%u:%02u:%02u", s / 3600, s / 60 % 60, s % 60);
++    pe_fmt(out, size, "%u:%02u:%02u", s / 3600, s / 60 % 60, s % 60);
+ }
+ 
+ static void pe_date(char *out, size_t size, int64_t at) {
+     time_t t = (time_t)at;
+     struct tm *tm = at > 0 ? localtime(&t) : NULL;
+-    if (tm) snprintf(out, size, "%04d-%02d-%02d", tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday);
+-    else snprintf(out, size, "-");
++    if (tm) pe_fmt(out, size, "%04d-%02d-%02d", tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday);
++    else pe_fmt(out, size, "-");
+ }
+ 
+ static const char *pe_level_name(const PeChallengeDef *d, int level) {
+diff --git a/mods/pe_challenges/pe_ch_summary.c b/mods/pe_challenges/pe_ch_summary.c
+index de1ed85a0..1b64e3051 100644
+--- a/mods/pe_challenges/pe_ch_summary.c
++++ b/mods/pe_challenges/pe_ch_summary.c
+@@ -2,6 +2,7 @@
+  * mods that can work around a challenge; never blocked). On Run summary: the run's status,
+  * challenges on / used / lowered, cheats, battles won, knockouts and time. */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_challenges.h"
+@@ -13,15 +14,15 @@
+ const char *pe_ch_status_text(void) {
+     static char text[48];
+     const char *hardcore = pe_ch_on(CH_HARDCORE) ? ", Hardcore (locked)" : pe_ch_run_locked() ? ", locked" : "";
+-    if (!pe_save_loaded()) snprintf(text, sizeof text, "No game loaded");
+-    else if (!g_ch_run.ever) snprintf(text, sizeof text, "No challenges");
+-    else snprintf(text, sizeof text, "%s%s", pe_ch_assisted() ? "Assisted" : "Clean", hardcore);
++    if (!pe_save_loaded()) pe_fmt(text, sizeof text, "No game loaded");
++    else if (!g_ch_run.ever) pe_fmt(text, sizeof text, "No challenges");
++    else pe_fmt(text, sizeof text, "%s%s", pe_ch_assisted() ? "Assisted" : "Clean", hardcore);
+     return text;
+ }
+ 
+-static void pe_info_status(char *out, unsigned size) { snprintf(out, size, "%s", pe_ch_status_text()); }
++static void pe_info_status(char *out, unsigned size) { pe_fmt(out, size, "%s", pe_ch_status_text()); }
+ static void pe_info_cleared(char *out, unsigned size) {
+-    snprintf(out, size, "%d of %u", pe_ch_records_cleared(), g_ch_def_count);
++    pe_fmt(out, size, "%d of %u", pe_ch_records_cleared(), g_ch_def_count);
+ }
+ 
+ /* The challenges on now; a level row shows its level ("Tough crowd 2x HP"). */
+@@ -32,24 +33,24 @@ static void pe_info_active(char *out, unsigned size) {
+         const PeChallengeDef *d = g_ch_defs[i];
+         const int level = pe_ch_level(d->id);
+         if (!level) continue;
+-        used += (size_t)snprintf(out + used, size - used, "%s%s", used ? ", " : "", d->short_name);
++        used += (size_t)pe_fmt(out + used, size - used, "%s%s", used ? ", " : "", d->short_name);
+         if (used < size && d->levels && level < (int)d->level_count)
+-            used += (size_t)snprintf(out + used, size - used, " %s", d->levels[level]);
++            used += (size_t)pe_fmt(out + used, size - used, " %s", d->levels[level]);
+         if (used >= size) used = size - 1;
+     }
+-    if (!out[0]) snprintf(out, size, "None");
++    if (!out[0]) pe_fmt(out, size, "None");
+ }
+ 
+ static void pe_info_ever(char *out, unsigned size) { pe_ch_names(g_ch_run.ever, out, size); }
+ static void pe_info_dropped(char *out, unsigned size) { pe_ch_names(g_ch_run.dropped, out, size); }
+ static void pe_info_cheats(char *out, unsigned size) {
+-    snprintf(out, size, "%s", g_ch_run.flags & CH_FLAG_CHEATS ? "Yes" : "No");
++    pe_fmt(out, size, "%s", g_ch_run.flags & CH_FLAG_CHEATS ? "Yes" : "No");
+ }
+-static void pe_info_battles(char *out, unsigned size) { snprintf(out, size, "%u", (unsigned)g_ch_run.battles); }
+-static void pe_info_knockouts(char *out, unsigned size) { snprintf(out, size, "%u", pe_ch_knockouts()); }
++static void pe_info_battles(char *out, unsigned size) { pe_fmt(out, size, "%u", (unsigned)g_ch_run.battles); }
++static void pe_info_knockouts(char *out, unsigned size) { pe_fmt(out, size, "%u", pe_ch_knockouts()); }
+ static void pe_info_time(char *out, unsigned size) {
+     const unsigned s = g_ch_run.seconds;
+-    snprintf(out, size, "%u:%02u:%02u", s / 3600, s / 60 % 60, s % 60);
++    pe_fmt(out, size, "%u:%02u:%02u", s / 3600, s / 60 % 60, s % 60);
+ }
+ 
+ /* A warning: the challenge, the mod (and optionally its row) that works around it, and what it
+@@ -83,10 +84,10 @@ static void pe_info_warnings(char *out, unsigned size) {
+         const PeChallengeWarning *w = &kWarnings[i];
+         const int wanted = w->challenge < 0 ? want != 0 : (want & CH_BIT(w->challenge)) != 0;
+         if (!wanted || !pe_warning_applies(w)) continue;
+-        used += (size_t)snprintf(out + used, size - used, "%s%s", used ? "; " : "", w->text);
++        used += (size_t)pe_fmt(out + used, size - used, "%s%s", used ? "; " : "", w->text);
+         if (used >= size) used = size - 1;
+     }
+-    if (!out[0]) snprintf(out, size, "None");
++    if (!out[0]) pe_fmt(out, size, "None");
+ }
+ 
+ /* The top page's "On now": the run's challenges in a game, the pick for the next New Game at the title. */
+@@ -94,7 +95,7 @@ static void pe_info_on_now(char *out, unsigned size) {
+     char names[96];
+     if (pe_game_loaded()) { pe_info_active(out, size); return; }
+     pe_ch_names(pe_ch_rows_mask(), names, sizeof names);
+-    snprintf(out, size, "Next New Game: %s", names);
++    pe_fmt(out, size, "Next New Game: %s", names);
+ }
+ 
+ /* The top page is an overview; the challenges themselves are on their category pages. */
+diff --git a/mods/pe_collection/pe_bestiary.c b/mods/pe_collection/pe_bestiary.c
+index 86e79d6a9..75a0ddd40 100644
+--- a/mods/pe_collection/pe_bestiary.c
++++ b/mods/pe_collection/pe_bestiary.c
+@@ -11,6 +11,7 @@
+  * filters, a creature row browsed with left / right, its details, one purchase.
+  */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_collection.h"
+@@ -405,7 +406,7 @@ static const char *pe_elems(uint8_t bits, char *buf, unsigned size) {
+     int i;
+     buf[0] = 0;
+     for (i = 0; i < 5; ++i)
+-        if (bits & (1u << i)) snprintf(buf + strlen(buf), size - strlen(buf), "%s%s", buf[0] ? ", " : "", n[i]);
++        if (bits & (1u << i)) pe_fmt(buf + strlen(buf), size - strlen(buf), "%s%s", buf[0] ? ", " : "", n[i]);
+     return buf[0] ? buf : "none";
+ }
+ 
+@@ -413,15 +414,15 @@ static void pe_info_row(char *out, unsigned size) {
+     const int h = pe_current();
+     const PeCreatureInfo *c = pe_info(h);
+     const PeBestiaryNotes *n = pe_notes(h);
+-    if (!c) { snprintf(out, size, "-"); return; }
++    if (!c) { pe_fmt(out, size, "-"); return; }
+     if (n) {
+-        if (pe_state(h) & PE_BESTIARY_MET) snprintf(out, size, "%s", n->header ? n->header : c->name);
+-        else snprintf(out, size, "Not observed yet  (%s)", c->section ? c->section : "");
++        if (pe_state(h) & PE_BESTIARY_MET) pe_fmt(out, size, "%s", n->header ? n->header : c->name);
++        else pe_fmt(out, size, "Not observed yet  (%s)", c->section ? c->section : "");
+         return;
+     }
+     if (pe_state(h) & PE_BESTIARY_MET)
+-        snprintf(out, size, "HP %u  Def %u  %s  kills %u", c->hp, c->defense, c->section ? c->section : "", pe_kills(h));
+-    else snprintf(out, size, "Not met yet  (%s)", c->section ? c->section : "");
++        pe_fmt(out, size, "HP %u  Def %u  %s  kills %u", c->hp, c->defense, c->section ? c->section : "", pe_kills(h));
++    else pe_fmt(out, size, "Not met yet  (%s)", c->section ? c->section : "");
+ }
+ 
+ static void pe_elements_row(char *out, unsigned size) {
+@@ -429,24 +430,24 @@ static void pe_elements_row(char *out, unsigned size) {
+     const PeCreatureInfo *c = pe_info(h);
+     const PeBestiaryNotes *n = pe_notes(h);
+     char weak[48], strong[48];
+-    if (!c) { snprintf(out, size, "-"); return; }
++    if (!c) { pe_fmt(out, size, "-"); return; }
+     if (n) {
+-        snprintf(out, size, "%s", (pe_state(h) & PE_BESTIARY_MET) && n->tell ? n->tell : "-");
++        pe_fmt(out, size, "%s", (pe_state(h) & PE_BESTIARY_MET) && n->tell ? n->tell : "-");
+         return;
+     }
+     if (pe_state(h) & PE_BESTIARY_WEAK)
+-        snprintf(out, size, "Weak: %s  Strong: %s", pe_elems(c->weak, weak, sizeof weak), pe_elems(c->strong, strong, sizeof strong));
+-    else snprintf(out, size, "Scan, %s or %u Junk", c->boss ? pe_l10n_ui("defeat") : pe_l10n_ui("5 kills"), c->price_weak);
++        pe_fmt(out, size, "Weak: %s  Strong: %s", pe_elems(c->weak, weak, sizeof weak), pe_elems(c->strong, strong, sizeof strong));
++    else pe_fmt(out, size, "Scan, %s or %u Junk", c->boss ? pe_l10n_ui("defeat") : pe_l10n_ui("5 kills"), c->price_weak);
+ }
+ 
+ static void pe_drop_row(char *out, unsigned size) {
+     const int h = pe_current();
+     const PeCreatureInfo *c = pe_info(h);
+     const PeBestiaryNotes *n = pe_notes(h);
+-    if (!c) snprintf(out, size, "-");
+-    else if (n) snprintf(out, size, "%s", (pe_state(h) & PE_BESTIARY_MET) && n->behavior ? n->behavior : "-");
+-    else if (pe_state(h) & PE_BESTIARY_LOOT) snprintf(out, size, "%s", c->drop ? c->drop : pe_l10n_ui("nothing"));
+-    else snprintf(out, size, "%s%u Junk", c->boss ? "" : "15 kills or ", c->price_loot);
++    if (!c) pe_fmt(out, size, "-");
++    else if (n) pe_fmt(out, size, "%s", (pe_state(h) & PE_BESTIARY_MET) && n->behavior ? n->behavior : "-");
++    else if (pe_state(h) & PE_BESTIARY_LOOT) pe_fmt(out, size, "%s", c->drop ? c->drop : pe_l10n_ui("nothing"));
++    else pe_fmt(out, size, "%s%u Junk", c->boss ? "" : "15 kills or ", c->price_loot);
+ }
+ 
+ static void pe_steal_row(char *out, unsigned size) {
+@@ -454,10 +455,10 @@ static void pe_steal_row(char *out, unsigned size) {
+     const PeCreatureInfo *c = pe_info(h);
+     const PeBestiaryNotes *n = pe_notes(h);
+     if (n) {
+-        snprintf(out, size, "%s", (pe_state(h) & PE_BESTIARY_MET) && n->counterplay ? n->counterplay : "-");
++        pe_fmt(out, size, "%s", (pe_state(h) & PE_BESTIARY_MET) && n->counterplay ? n->counterplay : "-");
+         return;
+     }
+-    snprintf(out, size, "%s", c && (pe_state(h) & PE_BESTIARY_LOOT) ? (c->steal ? c->steal : pe_l10n_ui("nothing")) : "-");
++    pe_fmt(out, size, "%s", c && (pe_state(h) & PE_BESTIARY_LOOT) ? (c->steal ? c->steal : pe_l10n_ui("nothing")) : "-");
+ }
+ 
+ /* Buying: the next locked tier, weaknesses then loot, of a met creature. */
+@@ -507,8 +508,8 @@ static void pe_buy_label(char *out, unsigned size) {
+     const int h = pe_current();
+     unsigned bit = 0;
+     const unsigned price = h >= 0 ? pe_bestiary_next_price(h, &bit) : 0;
+-    if (!bit) snprintf(out, size, "Complete");
+-    else snprintf(out, size, "%s for %u Junk (have %u)", bit == PE_BESTIARY_WEAK ? "Weaknesses" : pe_l10n_ui("Loot"), price, pe_col_junk());
++    if (!bit) pe_fmt(out, size, "Complete");
++    else pe_fmt(out, size, "%s for %u Junk (have %u)", bit == PE_BESTIARY_WEAK ? "Weaknesses" : pe_l10n_ui("Loot"), price, pe_col_junk());
+ }
+ 
+ static void pe_progress(char *out, unsigned size) {
+@@ -518,10 +519,10 @@ static void pe_progress(char *out, unsigned size) {
+         met += (s & PE_BESTIARY_MET) != 0;
+         done += (s & (PE_BESTIARY_WEAK | PE_BESTIARY_LOOT)) == (PE_BESTIARY_WEAK | PE_BESTIARY_LOOT);
+     }
+-    snprintf(out, size, "Met %d/%d  Complete %d", met, s_creatures, done);
++    pe_fmt(out, size, "Met %d/%d  Complete %d", met, s_creatures, done);
+ }
+ 
+-static void pe_result(char *out, unsigned size) { snprintf(out, size, "%s", pe_col_last_said()); }
++static void pe_result(char *out, unsigned size) { pe_fmt(out, size, "%s", pe_col_last_said()); }
+ 
+ void pe_bestiary_reset(void) { memset(s_slot, 0, sizeof s_slot); s_sel = 0; }
+ 
+@@ -565,17 +566,17 @@ static const char *pe_test_name(unsigned i) {
+ }
+ 
+ static void pe_tiers(char *out, unsigned size, unsigned bits) {
+-    snprintf(out, size, "%s%s%s%s", bits & PE_BESTIARY_MET ? "met " : "", bits & PE_BESTIARY_WEAK ? "weak " : "",
++    pe_fmt(out, size, "%s%s%s%s", bits & PE_BESTIARY_MET ? "met " : "", bits & PE_BESTIARY_WEAK ? "weak " : "",
+              bits & PE_BESTIARY_LOOT ? pe_l10n_ui("loot") : "", bits ? "" : pe_l10n_ui("none"));
+ }
+ 
+ static void pe_test_state(char *out, unsigned size) {
+     const int h = pe_test();
+     char known[24], fresh[24];
+-    if (h < 0) { snprintf(out, size, "-"); return; }
++    if (h < 0) { pe_fmt(out, size, "-"); return; }
+     pe_tiers(known, sizeof known, pe_state(h));
+     pe_tiers(fresh, sizeof fresh, pe_bestiary_new(h));
+-    snprintf(out, size, "Known: %s  Kills %u  NEW: %s", known, pe_kills(h), fresh);
++    pe_fmt(out, size, "Known: %s  Kills %u  NEW: %s", known, pe_kills(h), fresh);
+ }
+ 
+ static void pe_test_tier(void) {
+diff --git a/mods/pe_collection/pe_bestiary_menu.c b/mods/pe_collection/pe_bestiary_menu.c
+index 7d6927e1d..fb98af12c 100644
+--- a/mods/pe_collection/pe_bestiary_menu.c
++++ b/mods/pe_collection/pe_bestiary_menu.c
+@@ -24,6 +24,7 @@
+  * testing tools (a creature's tiers, kills, NEW marks, resets).
+  */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_collection.h"
+@@ -229,11 +230,11 @@ static void pe_elements(char *out, size_t size, unsigned bits) {
+     out[0] = 0;
+     for (i = 0; i < 5; ++i) {
+         if (!(bits & (1u << i)) || (size_t)n >= size) continue;
+-        int added = snprintf(out+n,size-(size_t)n,"%s%s",n?", ":"",pe_l10n_ui(names[i]));
++        int added = pe_fmt(out+n,size-(size_t)n,"%s%s",n?", ":"",pe_l10n_ui(names[i]));
+         if (added<0 || (size_t)added>=size-(size_t)n) break;
+         n += added;
+     }
+-    if (!n) snprintf(out, size, "%s", pe_l10n_ui("none"));
++    if (!n) pe_fmt(out, size, "%s", pe_l10n_ui("none"));
+ }
+ 
+ static void pe_info_source(int row, char *line, size_t size) {
+diff --git a/mods/pe_collection/pe_pack_pe1.c b/mods/pe_collection/pe_pack_pe1.c
+index 9b3afdec4..63560bce3 100644
+--- a/mods/pe_collection/pe_pack_pe1.c
++++ b/mods/pe_collection/pe_pack_pe1.c
+@@ -8,6 +8,7 @@
+  * from the generated names, in table order, and a repeated name gets "_2", "_3".
+  */
+ #include <ctype.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <string.h>
+ 
+@@ -22,7 +23,7 @@ static PeCreatureInfo s_info[PE_CREATURES];
+ static int s_handle[PE_CREATURES];
+ 
+ static void pe_slug(char *out, size_t size, const char *prefix, const char *name) {
+-    size_t n = (size_t)snprintf(out, size, "pe1/%s", prefix);
++    size_t n = (size_t)pe_fmt(out, size, "pe1/%s", prefix);
+     int gap = 0;
+     for (; *name && n + 1 < size; ++name) {
+         const unsigned char c = (unsigned char)*name;
+diff --git a/mods/pe_economy/pe_econ_menu.c b/mods/pe_economy/pe_econ_menu.c
+index de634ece6..e0ac225af 100644
+--- a/mods/pe_economy/pe_econ_menu.c
++++ b/mods/pe_economy/pe_econ_menu.c
+@@ -3,6 +3,7 @@
+  * nothing lands in pe_mods.ini: these settings belong to the save. Bridge findings D1 section 5,
+  * D2 section 6. Ranges are provisional, for playtesting. */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_econ_store.h"
+@@ -138,19 +139,19 @@ static void preview_now(PeEconPreview *out) {
+ 
+ static void current_text(char *out, unsigned size) {
+     const PeEconStoreStatus status = pe_econ_store_status();
+-    if (!pe_game_loaded()) snprintf(out, size, "load a game");
+-    else if (status == PE_ECON_STORE_DAMAGED) snprintf(out, size, "Enhanced (damaged)");
+-    else if (status == PE_ECON_STORE_UNSUPPORTED) snprintf(out, size, "Enhanced (locked)");
++    if (!pe_game_loaded()) pe_fmt(out, size, "load a game");
++    else if (status == PE_ECON_STORE_DAMAGED) pe_fmt(out, size, "Enhanced (damaged)");
++    else if (status == PE_ECON_STORE_UNSUPPORTED) pe_fmt(out, size, "Enhanced (locked)");
+     else if (pe_econ_store_active() && !pe_loot_enabled())
+-        snprintf(out, size, "%s (paused)", pick_name((unsigned)pick_of(&pe_econ_store_state()->config)));
+-    else snprintf(out, size, "%s", pick_name((unsigned)pick_of(&pe_econ_store_state()->config)));
++        pe_fmt(out, size, "%s (paused)", pick_name((unsigned)pick_of(&pe_econ_store_state()->config)));
++    else pe_fmt(out, size, "%s", pick_name((unsigned)pick_of(&pe_econ_store_state()->config)));
+ }
+ static void summary_text(char *out, unsigned size) {
+     const PeEconConfig *c = pe_econ_store_active();
+-    if (c && !pe_loot_enabled()) snprintf(out, size, "Paused");
+-    else if (!c) snprintf(out, size, "Battle Junk + rares");
++    if (c && !pe_loot_enabled()) pe_fmt(out, size, "Paused");
++    else if (!c) pe_fmt(out, size, "Battle Junk + rares");
+     else if (!(c->flags & (PE_ECON_F_INCOME | PE_ECON_F_BONUS_ITEM | PE_ECON_F_SUPER_DROP | PE_ECON_F_DUPER_DROP)))
+-        snprintf(out, size, "Normal drops only");
++        pe_fmt(out, size, "Normal drops only");
+     else {
+         const char *const words[] = {c->flags & PE_ECON_F_INCOME ? "Junk" : NULL, c->flags & PE_ECON_F_BONUS_ITEM ? "Rares" : NULL,
+                                      c->flags & (PE_ECON_F_SUPER_DROP | PE_ECON_F_DUPER_DROP) ? "Bundles" : NULL};
+@@ -158,7 +159,7 @@ static void summary_text(char *out, unsigned size) {
+         out[0] = 0;
+         for (unsigned i = 0; i < 3; ++i) {
+             if (words[i] && used < size) {
+-                const int n = snprintf(out + used, size - used, "%s%s", used ? " " : "", words[i]);
++                const int n = pe_fmt(out + used, size - used, "%s%s", used ? " " : "", words[i]);
+                 if (n > 0) used += (unsigned)n;
+             }
+         }
+@@ -166,32 +167,32 @@ static void summary_text(char *out, unsigned size) {
+ }
+ static void change_text(char *out, unsigned size) {
+     PeEconPreview p;
+-    if (!pe_game_loaded()) { snprintf(out, size, "-"); return; }
++    if (!pe_game_loaded()) { pe_fmt(out, size, "-"); return; }
+     preview_now(&p);
+-    if (p.result != PE_ECON_OK || (!pe_loot_enabled() && p.transition != PE_ECON_NO_CHANGE)) { snprintf(out, size, "Can't apply"); return; }
+-    snprintf(out, size, "%s", p.transition == PE_ECON_NO_CHANGE ? "No change"
++    if (p.result != PE_ECON_OK || (!pe_loot_enabled() && p.transition != PE_ECON_NO_CHANGE)) { pe_fmt(out, size, "Can't apply"); return; }
++    pe_fmt(out, size, "%s", p.transition == PE_ECON_NO_CHANGE ? "No change"
+                               : p.transition == PE_ECON_ENTER_NEW ? "Leaves Enhanced"
+                               : p.transition == PE_ECON_RETURN_ENHANCED ? "Back to Enhanced" : "Progress kept");
+ }
+ static void redeem_text(char *out, unsigned size) {
+     PeEconPreview p;
+-    if (!pe_game_loaded()) { snprintf(out, size, "-"); return; }
++    if (!pe_game_loaded()) { pe_fmt(out, size, "-"); return; }
+     preview_now(&p);
+-    if (p.redeem_super + p.redeem_duper) snprintf(out, size, "%u for %u Junk", (unsigned)(p.redeem_super + p.redeem_duper), (unsigned)p.redeem_junk);
+-    else snprintf(out, size, "None");
++    if (p.redeem_super + p.redeem_duper) pe_fmt(out, size, "%u for %u Junk", (unsigned)(p.redeem_super + p.redeem_duper), (unsigned)p.redeem_junk);
++    else pe_fmt(out, size, "None");
+ }
+ static void price_text(char *out, unsigned size) {
+     PeEconPreview p;
+-    if (!pe_game_loaded()) { snprintf(out, size, "-"); return; }
++    if (!pe_game_loaded()) { pe_fmt(out, size, "-"); return; }
+     preview_now(&p);
+-    if (p.price_from != p.price_to) snprintf(out, size, "%u%% to %u%%", (unsigned)p.price_from, (unsigned)p.price_to);
+-    else snprintf(out, size, "%u%%", (unsigned)p.price_to);
++    if (p.price_from != p.price_to) pe_fmt(out, size, "%u%% to %u%%", (unsigned)p.price_from, (unsigned)p.price_to);
++    else pe_fmt(out, size, "%u%%", (unsigned)p.price_to);
+ }
+ static void carried_text(char *out, unsigned size) {
+     PeEconPreview p;
+-    if (!pe_game_loaded()) { snprintf(out, size, "-"); return; }
++    if (!pe_game_loaded()) { pe_fmt(out, size, "-"); return; }
+     preview_now(&p);
+-    snprintf(out, size, "%s", p.freezes_legacy_carried ? "Waits for Enhanced" : "Not affected");
++    pe_fmt(out, size, "%s", p.freezes_legacy_carried ? "Waits for Enhanced" : "Not affected");
+ }
+ 
+ static void apply_now(void) {
+diff --git a/mods/pe_economy/pe_loot.c b/mods/pe_economy/pe_loot.c
+index a0f26d7bb..c5ec3d565 100644
+--- a/mods/pe_economy/pe_loot.c
++++ b/mods/pe_economy/pe_loot.c
+@@ -30,6 +30,7 @@
+  * the rewards are off; bridge findings D10); uses "keys" (key item pocket) when present.
+  */
+ #include <stdint.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <string.h>
+ 
+@@ -741,8 +742,8 @@ static void pe_give_1000(void) { pe_give_junk_toast(1000); }
+ static int pe_set_junk_debug(int v) { if (v < 0 || v > 99999) return 0; s_st.junk = (uint32_t)v; return 1; }
+ 
+ static void pe_junk_text(char *out, unsigned size) {
+-    if (!pe_game_loaded()) snprintf(out, size, "load a game");
+-    else snprintf(out, size, "%u", (unsigned)s_st.junk);
++    if (!pe_game_loaded()) pe_fmt(out, size, "load a game");
++    else pe_fmt(out, size, "%u", (unsigned)s_st.junk);
+ }
+ 
+ #define PE_TUNING_PAGE PE_PAGE_DEBUG_LOOT
+diff --git a/mods/pe_economy/pe_smoke.c b/mods/pe_economy/pe_smoke.c
+index 8fea794d7..3c95afc50 100644
+--- a/mods/pe_economy/pe_smoke.c
++++ b/mods/pe_economy/pe_smoke.c
+@@ -2,6 +2,7 @@
+  * pe_loot_shop.c. Uses existing item/text hooks and the shared F1 panel.
+  * No new save state: item 0x18 lives in the normal inventory. */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include "pe_economy.h"
+ #include "pe_game.h"
+ #include "pe_mod_host.h"
+@@ -105,10 +106,10 @@ static void pe_buy_smoke(void) {
+ }
+ 
+ static void pe_price_text(char *out, unsigned size) {
+-    snprintf(out, size, pe_l10n_ui("%u Junk"), (unsigned)pe_loot_price(15));
++    pe_fmt(out, size, pe_l10n_ui("%u Junk"), (unsigned)pe_loot_price(15));
+ }
+ static void pe_result_text(char *out, unsigned size) {
+-    snprintf(out, size, "%s", s_result[0] ? s_result : pe_l10n_ui("Escape item for ordinary fights"));
++    pe_fmt(out, size, "%s", s_result[0] ? s_result : pe_l10n_ui("Escape item for ordinary fights"));
+ }
+ 
+ void pe_smoke_shutdown(void) {
+diff --git a/mods/pe_enemy_import/pe_enemy_battle.c b/mods/pe_enemy_import/pe_enemy_battle.c
+index ab031f5d9..345b7241a 100644
+--- a/mods/pe_enemy_import/pe_enemy_battle.c
++++ b/mods/pe_enemy_import/pe_enemy_battle.c
+@@ -23,6 +23,7 @@
+  * The texture goes to a VRAM block no battle room uses (x 320..511, y 256..511, palettes at
+  * x 512, y 500..), saved before and put back when the battle ends. */
+ #include <math.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -741,13 +742,13 @@ void pe_enemy_status_text(char *out, unsigned size) {
+     char seen[64] = "";
+     EnemyCombatant *core;
+     int i, dist = -1;
+-    if (!s.active) { snprintf(out, size, "%s", s.result[0] ? s.result : s_armed ? "ready for the next fight" : "none"); return; }
+-    if (!s.foes) { snprintf(out, size, "%s joining", s_pack.name); return; }
++    if (!s.active) { pe_fmt(out, size, "%s", s.result[0] ? s.result : s_armed ? "ready for the next fight" : "none"); return; }
++    if (!s.foes) { pe_fmt(out, size, "%s joining", s_pack.name); return; }
+     for (i = 0; i <= ROLE_ATTACK; ++i)
+         if (f->seen & (1u << i)) snprintf(seen + strlen(seen), sizeof seen - strlen(seen), "%s%s", seen[0] ? "+" : "", k_role_names[i]);
+     core = pe_core(f);
+     if (core && g_PlayerEntity) dist = (int)pe_dist(f->actor, g_PlayerEntity);
+-    snprintf(out, size, "%s hp=%d/%d anim=%s frames=%d tris=%d seen=%s hits=%d damage=%d dist=%d charge=%d foes=%d room=%d sent=%d sounds=%d",
++    pe_fmt(out, size, "%s hp=%d/%d anim=%s frames=%d tris=%d seen=%s hits=%d damage=%d dist=%d charge=%d foes=%d room=%d sent=%d sounds=%d",
+              s_pack.name, core ? core->hpAlive : 0, s_pack.hp, f->role >= 0 ? k_role_names[f->role] : "-",
+              f->drawn_frames, f->tris, seen, f->hits, f->damage_done, dist, core ? (int)core->curHP : 0, s.foes,
+              s.room_enemies, s.sent_away, f->sounds);
+diff --git a/mods/pe_enemy_import/pe_enemy_import.c b/mods/pe_enemy_import/pe_enemy_import.c
+index 216c0f7a0..9607efca8 100644
+--- a/mods/pe_enemy_import/pe_enemy_import.c
++++ b/mods/pe_enemy_import/pe_enemy_import.c
+@@ -12,6 +12,7 @@
+  * Losing is the game's own Game Over, as in any fight; the picker forgets the trip then.
+  * Rewards (EXP, items, BP) won in a picked fight are kept. */
+ #include <stdint.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <string.h>
+ 
+@@ -152,8 +153,8 @@ static const char *pe_fight_label(int i) {
+     const PeFight *f = &k_fights[i];
+     int spots = 0;
+     for (int k = 0; k < PE_FIGHTS; ++k) spots += k_fights[k].map == f->map;
+-    if (spots > 1) snprintf(out, sizeof label[0], "M%03u spot %u: %s", f->map, f->spot + 1u, f->enemies);
+-    else snprintf(out, sizeof label[0], "M%03u: %s", f->map, f->enemies);
++    if (spots > 1) pe_fmt(out, sizeof label[0], "M%03u spot %u: %s", f->map, f->spot + 1u, f->enemies);
++    else pe_fmt(out, sizeof label[0], "M%03u: %s", f->map, f->enemies);
+     return out;
+ }
+ static const char *pe_pick_name(unsigned i) {
+@@ -426,8 +427,8 @@ static void pe_start_plant_test(void) {
+     pe_toast("Fights: three-Plant test encounter unavailable");
+ }
+ 
+-static void pe_status_text(char *out, unsigned size) { snprintf(out, size, "%s", k_state_names[s.state]); }
+-static void pe_last_text(char *out, unsigned size) { snprintf(out, size, "%s", s_last); }
++static void pe_status_text(char *out, unsigned size) { pe_fmt(out, size, "%s", k_state_names[s.state]); }
++static void pe_last_text(char *out, unsigned size) { pe_fmt(out, size, "%s", s_last); }
+ static void pe_enemy_text(char *out, unsigned size) { pe_enemy_status_text(out, size); }
+ 
+ static int enemy_import_init(void) {
+diff --git a/mods/pe_import/pe_import.c b/mods/pe_import/pe_import.c
+index 253994039..8a1dcab4e 100644
+--- a/mods/pe_import/pe_import.c
++++ b/mods/pe_import/pe_import.c
+@@ -10,6 +10,7 @@
+  *
+  * Other games' files are read only by the importer, never by gameplay. PC and PS5 (stdio, SDL). */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdlib.h>
+ #include <string.h>
+ #include <SDL3/SDL.h>
+@@ -103,11 +104,11 @@ static void forget_folders(void) {
+ }
+ 
+ static void text_folders(char *out, unsigned size) {
+-    if (!s_job.nextra) { snprintf(out, size, "none"); return; }
++    if (!s_job.nextra) { pe_fmt(out, size, "none"); return; }
+     out[0] = 0;
+     for (int i = 0; i < s_job.nextra; i++) {
+         size_t u = strlen(out);
+-        snprintf(out + u, size - u, "%s%s", i ? "; " : "", s_job.extra[i]);
++        pe_fmt(out + u, size - u, "%s%s", i ? "; " : "", s_job.extra[i]);
+     }
+ }
+ 
+@@ -189,7 +190,7 @@ static void sound_previous(void) {
+ 
+ static void sound_page(char *out, unsigned size) {
+     sound_rows();
+-    snprintf(out, size, "%u%s", 1 + s_sound_offset / SOUND_PAGE_SIZE, s_sound_more ? " (more available)" : "");
++    pe_fmt(out, size, "%u%s", 1 + s_sound_offset / SOUND_PAGE_SIZE, s_sound_more ? " (more available)" : "");
+ }
+ 
+ static const char *sound_name(unsigned i) {
+@@ -219,7 +220,7 @@ static void sound_status(char *out, unsigned size) {
+             release_preview();
+         }
+     }
+-    snprintf(out, size, "%s", s_sound_status);
++    pe_fmt(out, size, "%s", s_sound_status);
+ }
+ 
+ /* Song browsing uses the same paged catalog service as other mods. */
+@@ -324,16 +325,16 @@ static void music_status(char *out, unsigned size) {
+     } else if (audio && !audio->song_playing() && !strncmp(s_music_status, "Playing", 7)) {
+         snprintf(s_music_status, sizeof s_music_status, "%s ended.", s_song_name);
+     }
+-    snprintf(out, size, "%s", s_music_status);
++    pe_fmt(out, size, "%s", s_music_status);
+ }
+ 
+ static void music_source(char *out, unsigned size) {
+     music_rows();
+     if (s_song_pick < 0 || s_song_pick >= s_songs_count) {
+-        snprintf(out, size, "%s", "Scan a supported disc to find tracks.");
++        pe_fmt(out, size, "%s", "Scan a supported disc to find tracks.");
+         return;
+     }
+-    snprintf(out, size, "%s (source sequence)", s_songs[s_song_pick].id);
++    pe_fmt(out, size, "%s (source sequence)", s_songs[s_song_pick].id);
+ }
+ 
+ /* ---- Rooms: room backgrounds (ImageSets), exported as pictures to look at ---- */
+@@ -497,11 +498,11 @@ static void export_game_rooms(void) {
+ 
+ static void room_from(char *out, unsigned size) {
+     room_rows();
+-    if (!s_nrooms) { snprintf(out, size, "-"); return; }
++    if (!s_nrooms) { pe_fmt(out, size, "-"); return; }
+     const PeImpAsset *a = &s_rooms[s_room_pick < s_nrooms ? s_room_pick : 0];
+-    snprintf(out, size, "%s, %s %s", a->id, a->platform, a->path);
++    pe_fmt(out, size, "%s, %s %s", a->id, a->platform, a->path);
+ }
+-static void room_status(char *out, unsigned size) { snprintf(out, size, "%s", s_room_status); }
++static void room_status(char *out, unsigned size) { pe_fmt(out, size, "%s", s_room_status); }
+ 
+ static void refresh(void) {
+     char games[32][16];
+@@ -599,11 +600,11 @@ static void progress_text(char *out, unsigned size) {
+      * when this text changes) */
+     static const char spin[4] = {'|', '/', '-', '\\'};
+     const char c = spin[(SDL_GetTicks() / 150) % 4];
+-    if (!s_prog.job[0]) snprintf(out, size, "%c [%s] starting", c, bar);
++    if (!s_prog.job[0]) pe_fmt(out, size, "%c [%s] starting", c, bar);
+     else if (s_prog.step[0])
+-        snprintf(out, size, "%c [%s] %d%%  %s, %d of %d: %s %d of %d", c, bar, (int)(f * 100), s_prog.job, s_prog.jd,
++        pe_fmt(out, size, "%c [%s] %d%%  %s, %d of %d: %s %d of %d", c, bar, (int)(f * 100), s_prog.job, s_prog.jd,
+                  s_prog.jt, s_prog.step, s_prog.sd, s_prog.st);
+-    else snprintf(out, size, "%c [%s] %d%%  %s, %d of %d", c, bar, (int)(f * 100), s_prog.job, s_prog.jd, s_prog.jt);
++    else pe_fmt(out, size, "%c [%s] %d%%  %s, %d of %d", c, bar, (int)(f * 100), s_prog.job, s_prog.jd, s_prog.jt);
+     if (s_lock) SDL_UnlockMutex(s_lock);
+ }
+ 
+@@ -743,22 +744,22 @@ static void open_rooms_folder(void) { open_path(s_rooms_dir); }
+ 
+ static void text_auto(char *out, unsigned size) {                    /* F1 is open: no frames, so poll here */
+     if (!pe_mod_active(MOD_ID)) {
+-        snprintf(out, size, "Off");
++        pe_fmt(out, size, "Off");
+         return;
+     }
+     if (!s_started) start_job();
+     poll();
+     if (SDL_GetAtomicInt(&s_state) == 1) progress_text(out, size);
+-    else snprintf(out, size, "%s", s_auto);
++    else pe_fmt(out, size, "%s", s_auto);
+ }
+-static void text_folder(char *out, unsigned size) { snprintf(out, size, "%s", s_job.discs); }
+-static void text_scan(char *out, unsigned size) { poll(); snprintf(out, size, "%s", s_scan); }
+-static void text_build(char *out, unsigned size) { snprintf(out, size, "%s", s_build); }
++static void text_folder(char *out, unsigned size) { pe_fmt(out, size, "%s", s_job.discs); }
++static void text_scan(char *out, unsigned size) { poll(); pe_fmt(out, size, "%s", s_scan); }
++static void text_build(char *out, unsigned size) { pe_fmt(out, size, "%s", s_build); }
+ static void text_asset(char *out, unsigned size) {
+     listed();
+-    if (!s_nitems) { snprintf(out, size, "-"); return; }
++    if (!s_nitems) { pe_fmt(out, size, "-"); return; }
+     const Item *it = &s_items[s_pick < s_nitems ? s_pick : 0];
+-    snprintf(out, size, "%s, %s %s", it->a.id, it->a.platform, it->a.path);
++    pe_fmt(out, size, "%s, %s %s", it->a.id, it->a.platform, it->a.path);
+ }
+ 
+ static int import_init(void) {
+diff --git a/mods/pe_import/pe_import_job.c b/mods/pe_import/pe_import_job.c
+index c0ae939c4..753c4dd68 100644
+--- a/mods/pe_import/pe_import_job.c
++++ b/mods/pe_import/pe_import_job.c
+@@ -8,6 +8,7 @@
+  *   3. what's still missing is listed by the disc to put in the folder.
+  * The Wardrobe is told on the main thread afterwards (pe_import.c). */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdlib.h>
+ #include <string.h>
+ #include <SDL3/SDL.h>
+@@ -23,7 +24,7 @@
+ 
+ static void add_text(char *out, size_t size, const char *text) {
+     size_t used = strlen(out);
+-    if (used + 3 < size) snprintf(out + used, size - used, "%s%s", used ? ", " : "", text);
++    if (used + 3 < size) pe_fmt(out + used, size - used, "%s%s", used ? ", " : "", text);
+ }
+ 
+ /* add `text` to a ", " list unless it's already a whole item ("Resident Evil" isn't in
+@@ -95,10 +96,10 @@ static void readers_signature(char *out, size_t size) {
+     for (int r = 0; r < pe_imp_readers(); r++) {
+         const PeImpReader *rd = pe_imp_reader(r);
+         size_t u = strlen(out);
+-        snprintf(out + u, size - u, "%s/%s/%s %u;", rd->game, rd->platform, rd->format, rd->version);
++        pe_fmt(out + u, size - u, "%s/%s/%s %u;", rd->game, rd->platform, rd->format, rd->version);
+     }
+     size_t u = strlen(out);
+-    snprintf(out + u, size - u, "model %d sound %d song %d imageset %d roomlogic %d door %d items %d movie %d pictures %d naming %08x", PE_IMP_MODEL_VERSION, PE_IMP_SOUND_VERSION,
++    pe_fmt(out + u, size - u, "model %d sound %d song %d imageset %d roomlogic %d door %d items %d movie %d pictures %d naming %08x", PE_IMP_MODEL_VERSION, PE_IMP_SOUND_VERSION,
+              PE_IMP_SONG_VERSION, PE_IMP_IMAGESET_VERSION, PE_IMP_ROOMLOGIC_VERSION, PE_IMP_DOORSCENE_VERSION, PE_IMP_ITEMTABLE_VERSION, PE_IMP_MOVIE_VERSION, PE_IMP_PICTURES_VERSION, (unsigned)pe_imp_naming_hash());
+ }
+ 
+diff --git a/mods/pe_lang/pe_lang.c b/mods/pe_lang/pe_lang.c
+index f576a0f6e..7a1d04fec 100644
+--- a/mods/pe_lang/pe_lang.c
++++ b/mods/pe_lang/pe_lang.c
+@@ -2,6 +2,7 @@
+  * "interface_text" services, and delegates game-specific text/font hooks to PeLangHost.
+  * Game-agnostic core: zero pe1/ or pe_game.h includes. */
+ #include <SDL3/SDL.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -112,11 +113,11 @@ static const char *choice_name(int choice) {
+ static void active_text(char *out, unsigned size) {
+     const PeLangPack *pack = active_pack();
+     if (pe_lang_host()->native_region_locked())
+-        snprintf(out, size, "Japanese (the Japanese discs' own text; packs are for the USA discs)");
++        pe_fmt(out, size, "Japanese (the Japanese discs' own text; packs are for the USA discs)");
+     else if (s_next != s_choice)
+-        snprintf(out, size, "%s now, %s after a restart", choice_name(s_choice), choice_name(s_next));
+-    else if (pack) snprintf(out, size, "%s, %u entries", pack->name, pack->count);
+-    else snprintf(out, size, s_pack_count ? "English" : "no packs found");
++        pe_fmt(out, size, "%s now, %s after a restart", choice_name(s_choice), choice_name(s_next));
++    else if (pack) pe_fmt(out, size, "%s, %u entries", pack->name, pack->count);
++    else pe_fmt(out, size, s_pack_count ? "English" : "no packs found");
+ }
+ 
+ /* Save `choice` as the language for the next start; the one in use stays. Returns non-zero when
+diff --git a/mods/pe_lang/pe_lang_bundle.c b/mods/pe_lang/pe_lang_bundle.c
+index c87d394d8..f3c9068da 100644
+--- a/mods/pe_lang/pe_lang_bundle.c
++++ b/mods/pe_lang/pe_lang_bundle.c
+@@ -1,6 +1,7 @@
+ /* Opening a .pelang file: a plain pack, or a zip with the pack inside (pe_lang_bundle.h).
+  * Plain data and files only, no SDL, so it is tested on its own. */
+ #include "pe_lang_bundle.h"
++#include "pe_lang_file.h"
+ 
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -90,7 +91,7 @@ PeLangOpen pe_lang_bundle_parse(PeLangPack *pack, const unsigned char *bytes, si
+ }
+ 
+ PeLangOpen pe_lang_bundle_load(PeLangPack *pack, const char *path) {
+-    FILE *f = fopen(path, "rb");
++    FILE *f = PeLang_Open(path, "rb");
+     long size;
+     unsigned char *bytes = NULL;
+     PeLangOpen result = PE_LANG_OPEN_UNREADABLE;
+diff --git a/mods/pe_lang/pe_lang_file.h b/mods/pe_lang/pe_lang_file.h
+new file mode 100644
+index 000000000..6b93ef056
+--- /dev/null
++++ b/mods/pe_lang/pe_lang_file.h
+@@ -0,0 +1,26 @@
++#ifndef PE_LANG_FILE_H
++#define PE_LANG_FILE_H
++/* Opening a language pack by path. Windows' narrow fopen uses the ANSI code page, so a
++ * pack under a Chinese folder name would look unreadable; open through UTF-16 there. */
++#include <stddef.h>
++#include <stdio.h>
++#include <string.h>
++
++#if defined(_WIN32)
++#include <SDL3/SDL.h>
++static FILE *PeLang_Open(const char *path, const char *mode) {
++    wchar_t *wide_path, *wide_mode;
++    FILE *file;
++
++    wide_path = (wchar_t *)SDL_iconv_string("UTF-16LE", "UTF-8", path, strlen(path) + 1);
++    wide_mode = (wchar_t *)SDL_iconv_string("UTF-16LE", "UTF-8", mode, strlen(mode) + 1);
++    file = wide_path && wide_mode ? _wfopen(wide_path, wide_mode) : NULL;
++    SDL_free(wide_path);
++    SDL_free(wide_mode);
++    return file;
++}
++#else
++static FILE *PeLang_Open(const char *path, const char *mode) { return fopen(path, mode); }
++#endif
++
++#endif
+diff --git a/mods/pe_lang/pe_lang_pack.c b/mods/pe_lang/pe_lang_pack.c
+index bbe2e8784..9f59470d8 100644
+--- a/mods/pe_lang/pe_lang_pack.c
++++ b/mods/pe_lang/pe_lang_pack.c
+@@ -5,6 +5,7 @@
+  * All have a key table sorted by hash, then the text.
+  * Every offset is checked once at load, so lookups can trust the table. */
+ #include "pe_lang_pack.h"
++#include "pe_lang_file.h"
+ #include "pe_lang_text_data.h"
+ 
+ #include <stdio.h>
+@@ -333,7 +334,7 @@ bad:
+ }
+ 
+ int pe_lang_pack_load(PeLangPack *pack, const char *path) {
+-    FILE *f = fopen(path, "rb");
++    FILE *f = PeLang_Open(path, "rb");
+     long size;
+     unsigned char *data = NULL;
+     memset(pack, 0, sizeof *pack);
+diff --git a/mods/pe_lang/pe_lang_selection.c b/mods/pe_lang/pe_lang_selection.c
+index 318f4a798..a34e94063 100644
+--- a/mods/pe_lang/pe_lang_selection.c
++++ b/mods/pe_lang/pe_lang_selection.c
+@@ -1,5 +1,6 @@
+ /* Stable language preference. Separate from packs and generic numeric F1 rows. */
+ #include "pe_lang_selection.h"
++#include "pe_lang_file.h"
+ #include <SDL3/SDL.h>
+ #include <stdio.h>
+ #include <string.h>
+@@ -18,7 +19,7 @@ int pe_lang_selection_ask(int saved, unsigned packs, int can_ask) {
+ int pe_lang_selection_load(const char *path, PeLangSelection *id) {
+     unsigned char record[52];
+     memset(id, 0, sizeof *id);
+-    FILE *f = fopen(path, "rb");
++    FILE *f = PeLang_Open(path, "rb");
+     if (!f) return -1;
+     int ok = fread(record, 1, sizeof record, f) == sizeof record && fgetc(f) == EOF &&
+              !ferror(f) && !memcmp(record, "PLS1", 4) &&
+diff --git a/mods/pe_phone/adapters/pe1/pe1_adapter.c b/mods/pe_phone/adapters/pe1/pe1_adapter.c
+index ff364ebb0..9559b17fa 100644
+--- a/mods/pe_phone/adapters/pe1/pe1_adapter.c
++++ b/mods/pe_phone/adapters/pe1/pe1_adapter.c
+@@ -2,6 +2,7 @@
+  * Wires PE1's field state, save-phone spotter, dialogue box, SFX, pose, text codec, progress
+  * trackers, and game-state conditions into the game-agnostic pe_phone core. */
+ #include <stdio.h>
++#include "../../../host/ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_game.h"
+@@ -28,8 +29,8 @@ void pe1_spot_here(PePhoneSpot *out) {
+     out->room = pe_room_number();
+     out->story = g_ScriptVariableBank[PE_STORY_VAR];
+     out->day = pe_phone_story_day(out->story);
+-    snprintf(out->game, sizeof out->game, "pe1");
+-    if (out->room >= 0) snprintf(out->room_name, sizeof out->room_name, "%d", out->room);
++    pe_fmt(out->game, sizeof out->game, "pe1");
++    if (out->room >= 0) pe_fmt(out->room_name, sizeof out->room_name, "%d", out->room);
+ }
+ 
+ static void pe1_sound(int cue, const PePhoneSpot *spot, int on_phone) { pe1_sound_play(cue, spot->room, on_phone); }
+diff --git a/mods/pe_phone/adapters/pe1/pe1_spot.c b/mods/pe_phone/adapters/pe1/pe1_spot.c
+index 5fecc690c..9e212e684 100644
+--- a/mods/pe_phone/adapters/pe1/pe1_spot.c
++++ b/mods/pe_phone/adapters/pe1/pe1_spot.c
+@@ -24,6 +24,7 @@
+  * save menu is open, so backing out can continue directly into a call. Only real save phones'
+  * questions: the sewer's "Press the switch" or "Cancel" is not a phone call. */
+ #include <stdio.h>
++#include "../../../host/ui/pe_ui.h"
+ 
+ #include "pe_game.h"
+ #include "pe_mod_host.h"
+@@ -156,8 +157,8 @@ void pe1_spot_inject(void) {
+ }
+ 
+ void pe1_spot_status(char *out, unsigned size) {
+-    if (s_seen.room < 0) snprintf(out, size, "none yet");
+-    else snprintf(out, size, "M%03d, story 0x%X, Day %d", s_seen.room, s_seen.story, pe_phone_story_day(s_seen.story));
++    if (s_seen.room < 0) pe_fmt(out, size, "none yet");
++    else pe_fmt(out, size, "M%03d, story 0x%X, Day %d", s_seen.room, s_seen.story, pe_phone_story_day(s_seen.story));
+ }
+ 
+ void pe1_spot_register(const char *mod_id) {
+diff --git a/mods/pe_phone/pe_phone_file.c b/mods/pe_phone/pe_phone_file.c
+index 7dd0ff08e..30bfbc28d 100644
+--- a/mods/pe_phone/pe_phone_file.c
++++ b/mods/pe_phone/pe_phone_file.c
+@@ -13,6 +13,7 @@
+  * pe_phone_store_resolve. Format 1 files keep format 1's rules: an unknown setting is a note and the
+  * call still loads. In format 2 it is a mistake. */
+ #include <ctype.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -86,7 +87,7 @@ static int pe_number(const char *s, long *out) {
+ static int pe_range(const char *s, long *from, long *to) {
+     char buf[64], *dash;
+     if (!*s || pe_eq(s, "any")) { *from = *to = 0; return 1; }
+-    snprintf(buf, sizeof buf, "%s", s);
++    pe_fmt(buf, sizeof buf, "%s", s);
+     dash = strchr(buf + 1, '-');
+     if (!dash) return pe_number(buf, from) && (*to = *from, 1);
+     *dash = 0;
+@@ -109,7 +110,7 @@ static int pe_list(PeParse *p, int line, const char *setting, const char *value,
+     int n = 0;
+     *out = NULL;
+     if (!*value || pe_eq(value, "any") || pe_eq(value, "none") || pe_eq(value, "-")) return 1;
+-    snprintf(buf, sizeof buf, "%s", value);
++    pe_fmt(buf, sizeof buf, "%s", value);
+     joined[0] = 0;
+     for (tok = strtok(buf, " ,\t"); tok; tok = strtok(NULL, " ,\t")) {
+         if (!ok(tok)) {
+@@ -195,7 +196,7 @@ static int pe_call_setting(PeParse *p, int line, int id, const char *name, char
+         break;
+     case PE_SET_NEEDS: {
+         char buf[512], *tok;
+-        snprintf(buf, sizeof buf, "%s", value);
++        pe_fmt(buf, sizeof buf, "%s", value);
+         for (tok = strtok(buf, " ,\t"); tok; tok = strtok(NULL, " ,\t"))
+             if (!pe_condition_ok(tok)) {
+                 pe_report(p, line, "needs: %s is not a condition name (letters, digits, . _ -, ! in front for not)", tok);
+@@ -271,7 +272,7 @@ static int pe_call_setting(PeParse *p, int line, int id, const char *name, char
+         char buf[512], out[512], *at, *comma;
+         size_t used = 0;
+         if (pe_eq(value, "none")) { s->does = NULL; break; }
+-        snprintf(buf, sizeof buf, "%s", value);
++        pe_fmt(buf, sizeof buf, "%s", value);
+         out[0] = 0;
+         at = buf;
+         while (*at) {
+@@ -297,7 +298,7 @@ static int pe_call_setting(PeParse *p, int line, int id, const char *name, char
+                 pe_report(p, line, "does: %s is not an action name (letters, digits, . _ -)", item);
+                 return 0;
+             }
+-            used += (size_t)snprintf(out + used, sizeof out - used, "%s%s", used ? ", " : "", item);
++            used += (size_t)pe_fmt(out + used, sizeof out - used, "%s%s", used ? ", " : "", item);
+             if (!comma) break;
+             at = comma + 1;
+         }
+@@ -354,7 +355,7 @@ static const char *pe_join(PeParse *p, const char *a, const char *b) {
+     char buf[1024];
+     if (!a) return b;
+     if (!b) return a;
+-    snprintf(buf, sizeof buf, "%s %s", a, b);
++    pe_fmt(buf, sizeof buf, "%s %s", a, b);
+     return pe_keeps(p, buf);
+ }
+ 
+@@ -678,7 +679,7 @@ static int pe_boost(PeParse *p, int line, const char *value) {
+     char buf[160], *at, *tok;
+     int i, level = -1;
+     for (i = 0; i < PE_LEVEL_COUNT; ++i) p->pl.boost[i] = 1;
+-    snprintf(buf, sizeof buf, "%s", value);
++    pe_fmt(buf, sizeof buf, "%s", value);
+     for (at = buf; (tok = strtok(at, " ,\t")) != NULL; at = NULL) {
+         long n;
+         if (level < 0) {
+@@ -944,7 +945,7 @@ static uint32_t pe_fnv(const char *s, unsigned n) {
+ }
+ 
+ int pe_phone_copy_stamp(char *out, int cap, const char *builtin, unsigned builtin_size) {
+-    return snprintf(out, (size_t)cap, PE_STAMP "%08x: the game keeps this file up to date while you leave it "
++    return pe_fmt(out, (size_t)cap, PE_STAMP "%08x: the game keeps this file up to date while you leave it "
+                     "as it is. Once you change it, it's yours: newer calls go to pe1.txt.new.\n",
+                     (unsigned)pe_fnv(builtin, builtin_size));
+ }
+diff --git a/mods/pe_phone/pe_phone_mod.c b/mods/pe_phone/pe_phone_mod.c
+index b02b3de0f..a5566756e 100644
+--- a/mods/pe_phone/pe_phone_mod.c
++++ b/mods/pe_phone/pe_phone_mod.c
+@@ -2,6 +2,7 @@
+  * See pe_phone.h for the files; pe_phone_spot.c and pe_phone_flow.c for how it works in the game;
+  * README.txt in the player's pe_calls folder (pe_phone_readme) for how calls are written. */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_mod_host.h"
+@@ -98,20 +99,20 @@ static void pe_forget(void) {
+ static void pe_info_last(char *out, unsigned size) { pe_phone_game(NULL)->spot_status(out, size); }
+ static void pe_info_calls(char *out, unsigned size) {
+     const char *kept = pe_phone_kept_status();
+-    if (*kept) snprintf(out, size, "%d calls, %d problem(s). %s", pe_phone_calls_count(), pe_phone_packs_problems(), kept);
+-    else snprintf(out, size, "%d calls, %d problem(s), %u one-time heard", pe_phone_calls_count(),
++    if (*kept) pe_fmt(out, size, "%d calls, %d problem(s). %s", pe_phone_calls_count(), pe_phone_packs_problems(), kept);
++    else pe_fmt(out, size, "%d calls, %d problem(s), %u one-time heard", pe_phone_calls_count(),
+                   pe_phone_packs_problems(), pe_phone_heard_count());
+ }
+ static void pe_info_update(char *out, unsigned size) {
+     const int fallbacks = pe_phone_packs_fallbacks();
+-    if (pe_phone_packs_old_pe1()) snprintf(out, size, "Your old pe1.txt plays: Upgrade call files moves it into pe1");
+-    else if (fallbacks) snprintf(out, size, "%s; %d of your edits broken, the game's own used", pe_phone_packs_update_status(), fallbacks);
+-    else snprintf(out, size, "%s", pe_phone_packs_update_status());
++    if (pe_phone_packs_old_pe1()) pe_fmt(out, size, "Your old pe1.txt plays: Upgrade call files moves it into pe1");
++    else if (fallbacks) pe_fmt(out, size, "%s; %d of your edits broken, the game's own used", pe_phone_packs_update_status(), fallbacks);
++    else pe_fmt(out, size, "%s", pe_phone_packs_update_status());
+ }
+ 
+ static void pe_info_phones(char *out, unsigned size) {
+     const PePhoneStore *st = pe_phone_packs_store();
+-    snprintf(out, size, "%d phones, %d areas, %d pools", st->point_count, st->area_count, st->pool_count);
++    pe_fmt(out, size, "%d phones, %d areas, %d pools", st->point_count, st->area_count, st->pool_count);
+ }
+ 
+ static const PePhoneCall *pe_find_by_hash(uint32_t h) {
+@@ -137,8 +138,8 @@ static const char *pe_log_name(unsigned idx) {
+     if (n <= 0) return "None heard yet";
+     if ((int)idx >= n) return "?";
+     c = pe_find_by_hash(keys[idx]);
+-    if (!c) { snprintf(buf, sizeof buf, "(removed call %08X)", keys[idx]); return buf; }
+-    snprintf(buf, sizeof buf, "%s: %s", c->caller, c->key);
++    if (!c) { pe_fmt(buf, sizeof buf, "(removed call %08X)", keys[idx]); return buf; }
++    pe_fmt(buf, sizeof buf, "%s: %s", c->caller, c->key);
+     return buf;
+ }
+ 
+diff --git a/mods/pe_phone/pe_phone_packs.c b/mods/pe_phone/pe_phone_packs.c
+index 7fcf1ca47..23dcad323 100644
+--- a/mods/pe_phone/pe_phone_packs.c
++++ b/mods/pe_phone/pe_phone_packs.c
+@@ -19,6 +19,7 @@
+  * own calls (or phones, areas, pools...), the game's version is used until the player fixes theirs.
+  * F1 > Phone Calls > Reload calls reads everything again. */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdlib.h>
+ #include <string.h>
+ #include <time.h>
+@@ -183,7 +184,7 @@ static int pe_backup_dir(char *out, size_t cap) {
+     int count, i, kept = 0;
+     time_t now;
+     struct tm *t;
+-    if (made[0] && pe_is_dir(made)) { snprintf(out, cap, "%s", made); return 1; }
++    if (made[0] && pe_is_dir(made)) { pe_fmt(out, cap, "%s", made); return 1; }
+     now = time(NULL);
+     t = localtime(&now);
+     snprintf(root, sizeof root, "%s/.backup", s_dir);
+@@ -198,7 +199,7 @@ static int pe_backup_dir(char *out, size_t cap) {
+         if (++kept > PE_BACKUPS) pe_remove_tree(path, 0);
+     }
+     SDL_free(list);
+-    snprintf(out, cap, "%s", made);
++    pe_fmt(out, cap, "%s", made);
+     return 1;
+ }
+ 
+diff --git a/mods/pe_phone/pe_phone_resolve.c b/mods/pe_phone/pe_phone_resolve.c
+index f9de76a65..e29ab0591 100644
+--- a/mods/pe_phone/pe_phone_resolve.c
++++ b/mods/pe_phone/pe_phone_resolve.c
+@@ -7,6 +7,7 @@
+  * Phones and areas become the rooms the call can play at. The result fills the PePhoneCall view
+  * the rest of the mod uses. Pure: no game state. */
+ #include <ctype.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -182,9 +183,9 @@ static void pe_fill(PePhoneSettings *e, const PePhoneSettings *src, uint32_t mas
+ /* The pack a call belongs to: its file's pack folder, else its key's prefix. */
+ static void pe_pack_of(const PePhoneMsg *m, const PePhoneStore *st, char *out, size_t cap) {
+     const char *slash;
+-    if (st->files[m->file].pack) { snprintf(out, cap, "%s", st->files[m->file].pack); return; }
++    if (st->files[m->file].pack) { pe_fmt(out, cap, "%s", st->files[m->file].pack); return; }
+     slash = strchr(m->call.key, '/');
+-    snprintf(out, cap, "%.*s", slash ? (int)(slash - m->call.key) : 0, m->call.key);
++    pe_fmt(out, cap, "%.*s", slash ? (int)(slash - m->call.key) : 0, m->call.key);
+ }
+ 
+ static const PePhoneFile *pe_pack_defaults(const PePhoneStore *st, const char *pack) {
+@@ -338,7 +339,7 @@ static const char *pe_keep(PePhoneStore *st, const char *s) {
+ static const char *pe_full_key(PeResolve *r, const char *pack, const char *key) {
+     char buf[160];
+     if (!key || strchr(key, '/')) return key;
+-    snprintf(buf, sizeof buf, "%s/%s", pack, key);
++    pe_fmt(buf, sizeof buf, "%s/%s", pack, key);
+     return pe_keep(r->store, buf);
+ }
+ 
+diff --git a/mods/pe_phone/pe_phone_update.c b/mods/pe_phone/pe_phone_update.c
+index c53181c37..1d4381ea7 100644
+--- a/mods/pe_phone/pe_phone_update.c
++++ b/mods/pe_phone/pe_phone_update.c
+@@ -12,6 +12,7 @@
+  * release changed it too, the release's version goes in <file>.new as a conflict. Calls new in the
+  * release are added where the release puts them; calls the player deleted stay deleted. */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -63,9 +64,9 @@ static void pe_block_id(const char *line, unsigned n, const char *pack, char *ou
+     inside[k] = 0;
+     if (!strncmp(inside, "point ", 6)) memcpy(inside, "phone", 5);         /* [point x] is [phone x] */
+     if (strchr(inside, ' ') || !strcmp(inside, "defaults") || strchr(inside, '/') || !pack || !*pack)
+-        snprintf(out, cap, "%s", inside);
++        pe_fmt(out, cap, "%s", inside);
+     else
+-        snprintf(out, cap, "%s/%s", pack, inside);                          /* [park_wall] in pe1/ */
++        pe_fmt(out, cap, "%s/%s", pack, inside);                          /* [park_wall] in pe1/ */
+ }
+ 
+ static int pe_is_call(const char *id) { return strchr(id, '/') && !strchr(id, ' '); }
+@@ -344,7 +345,7 @@ int pe_phone_blocks(const char *text, unsigned size, const char *pack, PePhoneBl
+     one.size = size;
+     if (!pe_load(&c, &one, 1, pack)) { free(c.blocks); return -1; }
+     for (i = 0; i < c.count && n < cap; ++i, ++n) {
+-        snprintf(out[n].id, sizeof out[n].id, "%s", c.blocks[i].id);
++        pe_fmt(out[n].id, sizeof out[n].id, "%s", c.blocks[i].id);
+         out[n].at = (unsigned)(c.blocks[i].text - text);
+         out[n].size = c.blocks[i].size;
+     }
+diff --git a/mods/pe_phone/pe_phone_upgrade.c b/mods/pe_phone/pe_phone_upgrade.c
+index 05fecdd9c..e74924bcf 100644
+--- a/mods/pe_phone/pe_phone_upgrade.c
++++ b/mods/pe_phone/pe_phone_upgrade.c
+@@ -11,6 +11,7 @@
+  * A file already in format 2 is left as it is, so upgrading twice changes nothing. Each change is
+  * one line of the report. A later format adds one more step like this one. */
+ #include <ctype.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -46,8 +47,8 @@ static int pe_insert(PeBuf *b, unsigned at, const char *s) {
+ 
+ static void pe_said(PeBuf *report, int line, const char *key, const char *what) {
+     char buf[300];
+-    if (key && *key) snprintf(buf, sizeof buf, "line %d [%s]: %s\n", line, key, what);
+-    else snprintf(buf, sizeof buf, "line %d: %s\n", line, what);
++    if (key && *key) pe_fmt(buf, sizeof buf, "line %d [%s]: %s\n", line, key, what);
++    else pe_fmt(buf, sizeof buf, "line %d: %s\n", line, what);
+     (void)pe_puts(report, buf);
+ }
+ 
+@@ -205,7 +206,7 @@ char *pe_phone_upgrade(const char *text, unsigned size, const PePhoneRoomSet *se
+                 } else if (!pe_line_out(&out, l, n)) goto fail;
+             } else if (!strcmp(name, "needs") && strstr(value, "phone.crossovers")) {
+                 char kept[1024] = "", buf[1024], *tok;
+-                snprintf(buf, sizeof buf, "%s", value);
++                pe_fmt(buf, sizeof buf, "%s", value);
+                 for (tok = strtok(buf, " ,\t"); tok; tok = strtok(NULL, " ,\t"))
+                     if (strcmp(tok, "phone.crossovers")) {
+                         const size_t have = strlen(kept);
+diff --git a/mods/pe_phone/pe_phone_v2.c b/mods/pe_phone/pe_phone_v2.c
+index e39bd5e1d..767daaccd 100644
+--- a/mods/pe_phone/pe_phone_v2.c
++++ b/mods/pe_phone/pe_phone_v2.c
+@@ -2,6 +2,7 @@
+  * (add_file), actions (add_action, run from phase 2), the phones the files define, and spots
+  * offered by other games or mods (offer_spot). See pe_services.h. */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_mod_host.h"
+@@ -46,7 +47,7 @@ int pe_phone_action_known(const char *name) {
+ void pe_phone_actions_run(const char *does) {
+     char buf[512], *at, *comma;
+     if (!does || !*does) return;
+-    snprintf(buf, sizeof buf, "%s", does);
++    pe_fmt(buf, sizeof buf, "%s", does);
+     at = buf;
+     while (*at) {
+         char *item, *end, *sp, *arg = "";
+diff --git a/mods/pe_qol/pe_key_items.c b/mods/pe_qol/pe_key_items.c
+index cf1ce7d0e..c44012482 100644
+--- a/mods/pe_qol/pe_key_items.c
++++ b/mods/pe_qol/pe_key_items.c
+@@ -6,6 +6,7 @@
+  * still written at its old spot (the host's save window), so builds without the host's records
+  * keep the pocket; saves from before, or saved by such a build since, load from it. */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include "pe_inventory.h"
+ #include "pe_mod_host.h"
+ #include "pe_translate.h"
+@@ -167,7 +168,7 @@ int pe_keys_enabled(void) { return s_enabled; }
+ int pe_keys_count(void) { return s_keys.count; }
+ uint16_t pe_keys_item(int i) { return i >= 0 && i < s_keys.count ? s_keys.ids[i] : 0; }
+ 
+-static void pe_key_total(char *out, unsigned size) { snprintf(out, size, "%u", s_keys.count); }
++static void pe_key_total(char *out, unsigned size) { pe_fmt(out, size, "%u", s_keys.count); }
+ static int pe_persistent_loaded(void *ctx,void *user) {
+     (void)ctx;(void)user;s_selected = 0;return 0;
+ }
+diff --git a/mods/pe_quicksave/pe_quicksave.c b/mods/pe_quicksave/pe_quicksave.c
+index 74c6e3438..f290e45f4 100644
+--- a/mods/pe_quicksave/pe_quicksave.c
++++ b/mods/pe_quicksave/pe_quicksave.c
+@@ -14,6 +14,7 @@
+  * title): a battle, an event, a menu or a movie is left for the saved room. Only a room change
+  * already under way is waited for. */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ #include <SDL3/SDL.h>
+ 
+@@ -55,13 +56,13 @@ static bool s_keys_down[3];
+ static void pe_slot_path(char *out, size_t size, int slot) {
+     char name[32];
+     snprintf(name, sizeof name, PE_JAPAN ? "quicksave_jp_%d.pec" : "quicksave_%d.pec", slot);   /* own slots per release */
+-    if (pe_mod_path(out, size, name) != 0) snprintf(out, size, "%s", name);
++    if (pe_mod_path(out, size, name) != 0) pe_fmt(out, size, "%s", name);
+ }
+ 
+ static void pe_legacy_path(char *out, size_t size, int slot) {
+     char name[32];
+     snprintf(name, sizeof name, PE_JAPAN ? "quicksave_jp_%d.mcd" : "quicksave_%d.mcd", slot);
+-    if (pe_mod_path(out, size, name) != 0) snprintf(out, size, "%s", name);
++    if (pe_mod_path(out, size, name) != 0) pe_fmt(out, size, "%s", name);
+ }
+ 
+ static int pe_slot_state(int slot) {
+@@ -96,12 +97,14 @@ static void pe_save(int slot) {
+     int ok;
+     if (pe_checkpoint_build_card() < 0) {
+         pe_mod_save_cancelled();
++        pe_log("quicksave", "slot=%d build_card failed", slot);
+         pe_toast("Quick save failed: the game can't be saved right now"); return;
+     }
+     pe_slot_path(path, sizeof path, slot);
+     ok = pe_checkpoint_write(path, g_MemCardFileBuffer) == 0;
+     pe_mod_save_cancelled();
+     if (!ok) {
++        pe_log("quicksave", "slot=%d write failed path=%s", slot, path);
+         pe_toast("Quick save failed: the previous checkpoint was kept"); return;
+     }
+     snprintf(msg, sizeof msg, "Quick saved to slot %d", slot);
+@@ -118,17 +121,20 @@ static int pe_load(int slot, int title) {
+ 
+     if (state == PE_CHECKPOINT_SLOT_EMPTY) {
+         snprintf(msg, sizeof msg, "Slot %d is empty", slot);
++        pe_log("quickload", "slot=%d empty", slot);
+         pe_toast(msg);
+         return 0;
+     }
+     if (state == PE_CHECKPOINT_SLOT_CURRENT) {
+         pe_slot_path(path, sizeof path, slot);
+         if (pe_checkpoint_read(path, PE_CHECKPOINT_BINDING, g_MemCardFileBuffer)) {
++            pe_log("quickload", "slot=%d read failed path=%s", slot, path);
+             pe_toast("Quick load refused: checkpoint is damaged or incompatible"); return 0;
+         }
+     } else {
+         pe_legacy_path(path, sizeof path, slot);
+         if (pe_checkpoint_read_legacy(path, g_MemCardFileBuffer)) {
++            pe_log("quickload", "slot=%d legacy read failed path=%s", slot, path);
+             snprintf(msg, sizeof msg, "Slot %d is damaged", slot);
+             pe_toast(msg);
+             return 0;
+@@ -137,15 +143,21 @@ static int pe_load(int slot, int title) {
+     memcpy(&crc, g_MemCardFileBuffer + PE_CARD_CRC, sizeof crc);
+     if (!pe_checkpoint_native_valid(g_MemCardFileBuffer) || pe_card_crc(g_MemCardFileBuffer) != crc ||
+         !Inv_ValidateSavedInventory((const SaveRuntimeState *)&g_MemCardSaveStateBuffer)) {
++        pe_log("quickload", "slot=%d check failed native=%d crc=%d inv=%d", slot,
++               pe_checkpoint_native_valid(g_MemCardFileBuffer),
++               pe_card_crc(g_MemCardFileBuffer) == crc,
++               Inv_ValidateSavedInventory((const SaveRuntimeState *)&g_MemCardSaveStateBuffer));
+         snprintf(msg, sizeof msg, "Slot %d is damaged", slot);
+         pe_toast(msg);
+         return 0;
+     }
+     /* Native checks first, as a checkpoint's are: admission runs the records' load preparation. */
+     if (state == PE_CHECKPOINT_SLOT_LEGACY && pe_mod_load_admit(path, g_MemCardFileBuffer)) {
++        pe_log("quickload", "slot=%d legacy admit refused", slot);
+         pe_toast("Older quick save can't be loaded: its mod data was refused"); return 0;
+     }
+     if (pe_chrysler_save_admit_quickload(g_MemCardFileBuffer)) {
++        pe_log("quickload", "slot=%d chrysler floor layout missing", slot);
+         pe_toast("Older Chrysler quick save has no floor layout; use a regular save");
+         return 0;
+     }
+@@ -220,7 +232,7 @@ static void pe_ask_save(void) { s_pending = PE_SAVE; pe_mod_panel_close(); }
+ static void pe_ask_load(void) { s_pending = PE_LOAD; pe_mod_panel_close(); }
+ static void pe_slot_info(char *out, unsigned size) {
+     const int state = pe_slot_state(s_slot);
+-    snprintf(out, size, "%s", state == PE_CHECKPOINT_SLOT_CURRENT ? "Saved" :
++    pe_fmt(out, size, "%s", state == PE_CHECKPOINT_SLOT_CURRENT ? "Saved" :
+                               state == PE_CHECKPOINT_SLOT_LEGACY ? "Saved, older format" : "Empty");
+ }
+ 
+diff --git a/mods/pe_randomizer/pe_randomizer.c b/mods/pe_randomizer/pe_randomizer.c
+index f888a064f..9f38e285f 100644
+--- a/mods/pe_randomizer/pe_randomizer.c
++++ b/mods/pe_randomizer/pe_randomizer.c
+@@ -22,6 +22,7 @@
+  * (PE_RAND_MOVE_BOSSES); bosses whose room runs the fight stay.
+  * The game keeps whether it was started with enemies on (the "pe_randomizer.foes" record). */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ #include <time.h>
+ 
+@@ -750,10 +751,10 @@ static void pe_rand_random_seed(void) {
+ }
+ 
+ static void pe_rand_run_text(char *out, unsigned size) {
+-    if (!pe_save_loaded() || !s_run.on) { snprintf(out, size, "Not randomized"); return; }
+-    if (!pe_rand_supported()) { snprintf(out, size, "Other version: vanilla"); return; }
++    if (!pe_save_loaded() || !s_run.on) { pe_fmt(out, size, "Not randomized"); return; }
++    if (!pe_rand_supported()) { pe_fmt(out, size, "Other version: vanilla"); return; }
+     pe_rand_ready();
+-    snprintf(out, size, "%06u%s, %s%s", (unsigned)s_run.seed, s_rules_names[s_run.difficulty],
++    pe_fmt(out, size, "%06u%s, %s%s", (unsigned)s_run.seed, s_rules_names[s_run.difficulty],
+              s_result.keys_locked || s_result.fallback ? "keys vanilla" : "keys moved",
+              pe_rand_foes_supported() ? ", enemies" : s_foes_run.on ? ", enemies vanilla" : "");
+ }
+diff --git a/mods/pe_rebalance/pe_combine.c b/mods/pe_rebalance/pe_combine.c
+index fd475b5f4..a40379ef4 100644
+--- a/mods/pe_rebalance/pe_combine.c
++++ b/mods/pe_rebalance/pe_combine.c
+@@ -6,6 +6,7 @@
+  * Bag-only and outside battle. The optional Junk service gates this economy
+  * feature; there is no link-time dependency on pe_economy. */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ #include "pe_game.h"
+ #include "pe_gametext.h"
+@@ -240,9 +241,9 @@ static int pe_on_item_actions(void *ctx, void *user) {
+ 
+ static void pe_ingredients(char *out, unsigned size) {
+     int a, b;
+-    snprintf(out, size, "%s", pe_game_loaded() && pe_pair(&a, &b) ? pe_l10n_ui("Ready") : pe_l10n_ui("Missing ingredients"));
++    pe_fmt(out, size, "%s", pe_game_loaded() && pe_pair(&a, &b) ? pe_l10n_ui("Ready") : pe_l10n_ui("Missing ingredients"));
+ }
+-static void pe_last_result(char *out, unsigned size) { snprintf(out, size, "%s", s_result[0] ? s_result : pe_l10n_ui("Choose a recipe")); }
++static void pe_last_result(char *out, unsigned size) { pe_fmt(out, size, "%s", s_result[0] ? s_result : pe_l10n_ui("Choose a recipe")); }
+ static void pe_disarm_tick(void) { s_armed = -1; }
+ 
+ static void pe_combat_combine_apply(int preset)
+diff --git a/mods/pe_rebalance/pe_mod_effects.c b/mods/pe_rebalance/pe_mod_effects.c
+index f858d5e6c..16284d6c1 100644
+--- a/mods/pe_rebalance/pe_mod_effects.c
++++ b/mods/pe_rebalance/pe_mod_effects.c
+@@ -27,6 +27,7 @@
+  * only for saves and save states made by early recomp builds).
+  */
+ #include <stdint.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <string.h>
+ 
+@@ -510,11 +511,11 @@ static void pe_battle_end(void) {
+     if (total) {
+         static const char *const names[6] = { "lt50", "50_80", "80_100", "100_120", "120_150", "gt150" };
+         char buf[320];
+-        int n = snprintf(buf, sizeof buf, "gun=0x%02X range=%u", s_hq_gun, s_hq_range);
++        int n = pe_fmt(buf, sizeof buf, "gun=0x%02X range=%u", s_hq_gun, s_hq_range);
+         for (b = 0; b < 6 && n < (int)sizeof buf; ++b) {
+             const unsigned *q = s_hq[b];
+             if (q[0] + q[1] + q[2] + q[3] + q[4])
+-                n += snprintf(buf + n, sizeof buf - (size_t)n, " %s=%u/%u/%u/%u", names[b], q[2], q[1], q[3], q[4]);
++                n += pe_fmt(buf + n, sizeof buf - (size_t)n, " %s=%u/%u/%u/%u", names[b], q[2], q[1], q[3], q[4]);
+         }
+         pe_log("hitq", "%s", buf);
+     }
+diff --git a/mods/pe_rebalance/pe_pe_balance.c b/mods/pe_rebalance/pe_pe_balance.c
+index b700f1303..f6f2c01ec 100644
+--- a/mods/pe_rebalance/pe_pe_balance.c
++++ b/mods/pe_rebalance/pe_pe_balance.c
+@@ -17,6 +17,7 @@
+  * Half-bar turns use pe_atb_items.c; Panacea uses pe_panacea.c and pe_combine.c.
+  */
+ #include <stdint.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <string.h>
+ 
+@@ -110,7 +111,7 @@ static void pe_scan_summary(BattleEntity *target) {
+         if (dst[0]) strncat(dst, ", ", 95 - strlen(dst));
+         strncat(dst, pairs[i].name, 95 - strlen(dst));
+     }
+-    snprintf(text, sizeof text, "Scan  Weak: %s   Strong: %s", weak[0] ? weak : "none", strong[0] ? strong : "none");
++    pe_fmt(text, sizeof text, "Scan  Weak: %s   Strong: %s", weak[0] ? weak : "none", strong[0] ? strong : "none");
+     pe_toast(text);
+     pe_log("scan", "status2=0x%05X weak=%s strong=%s", (unsigned)(s2 & 0x3FFFFu), weak, strong);
+ }
+diff --git a/mods/pe_rebalance/pe_weapon_power.c b/mods/pe_rebalance/pe_weapon_power.c
+index e76ad0140..6c0ee388c 100644
+--- a/mods/pe_rebalance/pe_weapon_power.c
++++ b/mods/pe_rebalance/pe_weapon_power.c
+@@ -20,6 +20,7 @@
+  * Aya's bag, else the item's base data.
+  */
+ #include <stdint.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <psyz/video.h>
+ 
+@@ -169,7 +170,7 @@ static int pe_on_help_text(void *ctx, void *user) {
+ 
+ static void pe_turn_text(char *out, unsigned size) {
+     const unsigned tenths = s_clock_x10 * 10u / (50u * 4u);
+-    snprintf(out, size, "%u.%u s%s", tenths / 10u, tenths % 10u, s_clock_samples ? "" : " (not measured yet)");
++    pe_fmt(out, size, "%u.%u s%s", tenths / 10u, tenths % 10u, s_clock_samples ? "" : " (not measured yet)");
+ }
+ 
+ static void pe_combat_weapon_power_apply(int preset)
+diff --git a/mods/pe_rewards/pe_rewards.c b/mods/pe_rewards/pe_rewards.c
+index 70ae64025..866836af1 100644
+--- a/mods/pe_rewards/pe_rewards.c
++++ b/mods/pe_rewards/pe_rewards.c
+@@ -18,6 +18,7 @@
+  * byte for byte, as when this was one handler.
+  */
+ #include <stdint.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <string.h>
+ 
+@@ -599,13 +600,13 @@ static int pe_rw_rare_within(void) {
+ static void pe_rw_rare_text(char *out, unsigned size) {
+     const PeWalletApi *wallet = pe_rw_wallet();
+     const PeEconState *policy = wallet ? wallet->policy() : NULL;
+-    if (!pe_game_loaded() || !wallet) snprintf(out, size, "-");
++    if (!pe_game_loaded() || !wallet) pe_fmt(out, size, "-");
+     else if (policy) {   /* the new path has its own guarantee, or none */
+         const int guarantee = (policy->config.flags & PE_ECON_F_BONUS_ITEM) ? policy->config.item_guarantee : 0;
+         const int left = guarantee - (int)policy->progress.dry;
+-        if (!guarantee) snprintf(out, size, "-");
+-        else snprintf(out, size, "%d battle%s", left < 1 ? 1 : left, left <= 1 ? "" : "s");
+-    } else snprintf(out, size, "%d battle%s", pe_rw_rare_within(), pe_rw_rare_within() == 1 ? "" : "s");
++        if (!guarantee) pe_fmt(out, size, "-");
++        else pe_fmt(out, size, "%d battle%s", left < 1 ? 1 : left, left <= 1 ? "" : "s");
++    } else pe_fmt(out, size, "%d battle%s", pe_rw_rare_within(), pe_rw_rare_within() == 1 ? "" : "s");
+ }
+ 
+ static int rewards_init(void) {
+diff --git a/mods/pe_rooms/pe_rooms.c b/mods/pe_rooms/pe_rooms.c
+index b717a819d..e71c7b49a 100644
+--- a/mods/pe_rooms/pe_rooms.c
++++ b/mods/pe_rooms/pe_rooms.c
+@@ -10,6 +10,7 @@
+  * data, movement advances a separate position in RE2 room coordinates.
+  * Desktop only for now. */
+ #include <math.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -462,9 +463,9 @@ static void hide(void) {
+ static void refresh(void) { s_listed = 0; list_rooms(); }
+ static void text_status(char *out, unsigned size) {
+     if (s_walk.active)
+-        snprintf(out, size, "%s Ground floor x %.0f, z %.0f.", s_status, s_walk.x, s_walk.z);
++        pe_fmt(out, size, "%s Ground floor x %.0f, z %.0f.", s_status, s_walk.x, s_walk.z);
+     else
+-        snprintf(out, size, "%s", s_status);
++        pe_fmt(out, size, "%s", s_status);
+ }
+ 
+ static int init(void) {
+diff --git a/mods/pe_shops/pe_ex_carryover_ui.c b/mods/pe_shops/pe_ex_carryover_ui.c
+index a360859f4..02124e45a 100644
+--- a/mods/pe_shops/pe_ex_carryover_ui.c
++++ b/mods/pe_shops/pe_ex_carryover_ui.c
+@@ -5,6 +5,7 @@
+  * editor (Menu_OpenStagedRenameScreen).
+  */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_ex_carryover.h"
+@@ -241,7 +242,7 @@ static void ui_draw_info_row(int line) {
+         if (line == 0) {
+             if (row >= 0 && row < s_owned_count) {
+                 const PeCarryOwnedItem *it = &s_owned[row];
+-                snprintf(buf, sizeof buf, "Base: %s (%s)",
++                pe_fmt(buf, sizeof buf, "Base: %s (%s)",
+                          pe_ws_item_name(g_InventoryRuntime.equipment[it->eq_slot].itemId),
+                          it->location == PE_CARRY_LOC_STORAGE ? "Storage" : "Bag");
+                 ui_print(buf);
+@@ -256,7 +257,7 @@ static void ui_draw_info_row(int line) {
+ 
+     if (s_mode == CARRY_MODE_REGISTER) {
+         if (line == 0) {
+-            snprintf(buf, sizeof buf, "Archive: %d/%d   Junk: %u",
++            pe_fmt(buf, sizeof buf, "Archive: %d/%d   Junk: %u",
+                      pe_carry_projected_archive_count(), PE_CARRY_ARCHIVE_CAP,
+                      (unsigned)pe_carry_available_junk());
+             ui_print(buf);
+@@ -268,7 +269,7 @@ static void ui_draw_info_row(int line) {
+ 
+     if (s_mode == CARRY_MODE_ARCHIVE) {
+         if (line == 0) {
+-            snprintf(buf, sizeof buf, "Archived: %d/%d   %s",
++            pe_fmt(buf, sizeof buf, "Archived: %d/%d   %s",
+                      pe_carry_archive_count(), PE_CARRY_ARCHIVE_CAP,
+                      pe_carry_storage_open() ? "X: Reclaim" : "Opens Day 2");
+             ui_print(buf);
+@@ -280,7 +281,7 @@ static void ui_draw_info_row(int line) {
+ 
+     if (s_mode == CARRY_MODE_SUMMARY) {
+         if (line == 0) {
+-            snprintf(buf, sizeof buf, "Archive after EX: %d/%d slots",
++            pe_fmt(buf, sizeof buf, "Archive after EX: %d/%d slots",
+                      pe_carry_projected_archive_count(), PE_CARRY_ARCHIVE_CAP);
+             ui_print(buf);
+         } else if (line == 1) {
+diff --git a/mods/pe_shops/pe_requisition.c b/mods/pe_shops/pe_requisition.c
+index 7ccabdfdd..eb0613fbe 100644
+--- a/mods/pe_shops/pe_requisition.c
++++ b/mods/pe_shops/pe_requisition.c
+@@ -24,6 +24,7 @@
+  * it.
+  */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_shops.h"
+@@ -297,7 +298,7 @@ int pe_shop_spare_club(char *msg, size_t size) {
+ void pe_shop_details(uint16_t id, char *out, unsigned size) {
+     const int e = pe_econ_index(id), pool = pe_ammo_pool(id);
+     int used = 0, held = 0, i;
+-    if (!pe_game_loaded()) { snprintf(out, size, "%s", pe_l10n_ui("Load a game first")); return; }
++    if (!pe_game_loaded()) { pe_fmt(out, size, "%s", pe_l10n_ui("Load a game first")); return; }
+     for (i = 0; i < pe_bag_limit(); ++i) {
+         used += g_AyaInventoryItems[i] != 0;
+         held += g_AyaInventoryItems[i] == id;
+@@ -307,12 +308,12 @@ void pe_shop_details(uint16_t id, char *out, unsigned size) {
+         if (stacks && stacks->total) held = stacks->total(0, id);
+     }
+     if (e >= 0)
+-        snprintf(out, size, pe_l10n_ui("%u Junk: unlocks in Mod Catalog"), (unsigned)pe_shop_price(id));
++        pe_fmt(out, size, pe_l10n_ui("%u Junk: unlocks in Mod Catalog"), (unsigned)pe_shop_price(id));
+     else if (pool >= 0)
+-        snprintf(out, size, pe_l10n_ui("%u Junk; ammo %u/%d; bag %d/%d"), (unsigned)pe_shop_price(id),
++        pe_fmt(out, size, pe_l10n_ui("%u Junk; ammo %u/%d; bag %d/%d"), (unsigned)pe_shop_price(id),
+                  (unsigned)g_KeyItemRecords[pool].ammo, pe_pool_capacity(pool), used, pe_bag_limit());
+     else
+-        snprintf(out, size, pe_l10n_ui("%u Junk; carrying %d; bag %d/%d"), (unsigned)pe_shop_price(id), held, used, pe_bag_limit());
++        pe_fmt(out, size, pe_l10n_ui("%u Junk; carrying %d; bag %d/%d"), (unsigned)pe_shop_price(id), held, used, pe_bag_limit());
+ }
+ 
+ /* ---- save block (recomp PESH v1) ---- */
+diff --git a/mods/pe_shops/pe_requisition_menu.c b/mods/pe_shops/pe_requisition_menu.c
+index 51825c4be..704ac1685 100644
+--- a/mods/pe_shops/pe_requisition_menu.c
++++ b/mods/pe_shops/pe_requisition_menu.c
+@@ -13,6 +13,7 @@
+  * the Spare Club.
+  */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_shops.h"
+@@ -65,16 +66,16 @@ static const char *pe_goods_name(unsigned row) {
+     return s_label;
+ }
+ 
+-static void pe_junk_text(char *out, unsigned size) { snprintf(out, size, "%u", (unsigned)pe_shopw_junk()); }
++static void pe_junk_text(char *out, unsigned size) { pe_fmt(out, size, "%u", (unsigned)pe_shopw_junk()); }
+ static void pe_details_text(char *out, unsigned size) { pe_shop_details(pe_shop_item(s_selected), out, size); }
+ 
+ static void pe_status_text(char *out, unsigned size) {
+     const char *why = pe_shop_blocked(pe_shop_item(s_selected));
+-    snprintf(out, size, "%s", why ? why : pe_l10n_ui("Ready to buy"));
++    pe_fmt(out, size, "%s", why ? why : pe_l10n_ui("Ready to buy"));
+ }
+ 
+ static void pe_result_text(char *out, unsigned size) {
+-    snprintf(out, size, "%s", s_result[0] ? s_result : pe_l10n_ui("Choose goods, then press Buy twice"));
++    pe_fmt(out, size, "%s", s_result[0] ? s_result : pe_l10n_ui("Choose goods, then press Buy twice"));
+ }
+ 
+ /* ---- actions ---- */
+diff --git a/mods/pe_src_re2/pe_src_re2_emd.c b/mods/pe_src_re2/pe_src_re2_emd.c
+index 137dd27ad..caab87ddc 100644
+--- a/mods/pe_src_re2/pe_src_re2_emd.c
++++ b/mods/pe_src_re2/pe_src_re2_emd.c
+@@ -13,6 +13,7 @@
+  * "enemy/em<nn>". The other archives' tables start at 0x10 too (bone counts agree with the main
+  * archive's same-numbered enemies on both discs): "enemy/em<nn>-cdemd2" and so on. Read only. */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -247,7 +248,7 @@ static void weapon_name(const char *stem, char *out, size_t n) {
+     else snprintf(weapon, sizeof weapon, "Weapon %02X", w);
+     if (who) snprintf(person, sizeof person, "%s", who);
+     else snprintf(person, sizeof person, "PL%02X", pl);
+-    snprintf(out, n, "%s (%s)", weapon, person);
++    pe_fmt(out, n, "%s (%s)", weapon, person);
+ }
+ 
+ static int emit_weapon(const uint8_t *data, uint32_t size, const uint8_t *pld, uint32_t pld_size, const char *path,
+diff --git a/mods/pe_src_re3/pe_src_re3_music.c b/mods/pe_src_re3/pe_src_re3_music.c
+index 05fcd7875..93e227e71 100644
+--- a/mods/pe_src_re3/pe_src_re3_music.c
++++ b/mods/pe_src_re3/pe_src_re3_music.c
+@@ -15,6 +15,7 @@
+  * Each track is rebuilt as a standard SEQ and VAB (pBAV header, 128 program records, 16 tones per
+  * program present, 256 sample sizes) so the same player runs it. */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -112,7 +113,7 @@ static int convert(const uint8_t *bgm, uint32_t size, const uint8_t *vb, uint32_
+ }
+ 
+ static void upper(const char *in, char *out, size_t n) {
+-    snprintf(out, n, "%s", in);
++    pe_fmt(out, n, "%s", in);
+     for (char *p = out; *p; ++p) if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 'a' + 'A');
+ }
+ 
+diff --git a/mods/pe_src_re3/pe_src_re3_pld.c b/mods/pe_src_re3/pe_src_re3_pld.c
+index c43d1ad2b..573e2bd5a 100644
+--- a/mods/pe_src_re3/pe_src_re3_pld.c
++++ b/mods/pe_src_re3/pe_src_re3_pld.c
+@@ -19,6 +19,7 @@
+  * one. Bones and parts come out in RE2's order, so RE2's rig profile applies.
+  * Checked on PL00-PL0E (PL0D is empty, PL0F is not a person: both refused). */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <stdlib.h>
+ #include <string.h>
+ 
+@@ -451,7 +452,7 @@ static void weapon_name(const char *stem, char *out, size_t n) {
+     else snprintf(weapon, sizeof weapon, "Weapon %02X", w);
+     if (who) snprintf(person, sizeof person, "%s", who);
+     else snprintf(person, sizeof person, "PL%02X", pl);
+-    snprintf(out, n, "%s (%s)", weapon, person);
++    pe_fmt(out, n, "%s (%s)", weapon, person);
+ }
+ 
+ static int emit_player(const uint8_t *data, uint32_t size, const uint8_t *pld, uint32_t pld_size, const char *path,
+diff --git a/mods/pe_stacks/pe_stacks.c b/mods/pe_stacks/pe_stacks.c
+index 56839424f..953c087a0 100644
+--- a/mods/pe_stacks/pe_stacks.c
++++ b/mods/pe_stacks/pe_stacks.c
+@@ -25,6 +25,7 @@
+  * the section, pe_save_refill_legacy_stacks for an old record): the extra copies go to free slots
+  * and only what didn't fit stays counted for when the mod is on again. */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_extension_store.h"
+@@ -568,7 +569,7 @@ static void pe_stacks_tick(void) {
+ static void pe_stacks_total(char *out, unsigned size) {
+     unsigned n = 0;
+     for (int l = 0; l < PE_LISTS; ++l) for (int id = 1; id < 256; ++id) n += s_extra[l][id];
+-    snprintf(out, size, "%u", n);
++    pe_fmt(out, size, "%u", n);
+ }
+ 
+ static void pe_stacks_fill(void) {
+diff --git a/mods/pe_styles/pe_style_runtime.c b/mods/pe_styles/pe_style_runtime.c
+index f2b238b43..92088682b 100644
+--- a/mods/pe_styles/pe_style_runtime.c
++++ b/mods/pe_styles/pe_style_runtime.c
+@@ -6,6 +6,7 @@
+  * cosmetic; linking a costume to a style (pe_style_for_costume) is kept for a
+  * later integration through a service. */
+ #include "pe1/battle_ailment.h"
++#include "../host/ui/pe_ui.h"
+ #include "pe1/field_actor.h"
+ #include "pe1/field_glow_line.h"
+ #include "pe1/fixed_point.h"
+@@ -1051,32 +1052,32 @@ static int reset(void *ctx, void *user) {
+ static void style_info(char *out, unsigned size) {
+   int chosen = valid_style(requested);
+   if (pe_in_battle() && session.active) {
+-    snprintf(out, size, "%s (this battle)",
++    pe_fmt(out, size, "%s (this battle)",
+              session.style == PE_STYLE_ORIGINAL
+                  ? "Off"
+                  : pe_style_definition(session.style)->name);
+     return;
+   }
+   if (chosen == PE_STYLE_ORIGINAL) {
+-    snprintf(out, size, "Off: vanilla combat");
++    pe_fmt(out, size, "Off: vanilla combat");
+     return;
+   }
+   if (chosen == PE_STYLE_BULWARK && partial_actions()) {
+-    snprintf(out, size, "Off (turn half-bar actions off for Bulwark)");
++    pe_fmt(out, size, "Off (turn half-bar actions off for Bulwark)");
+     return;
+   }
+-  snprintf(out, size, "%s, from the next battle",
++  pe_fmt(out, size, "%s, from the next battle",
+            pe_style_definition((PeStyleId)chosen)->name);
+ }
+ static void guard_info(char *out, unsigned size) {
+   if (session.style == PE_STYLE_CHANNELER) {
+-    snprintf(out, size, "Spellweave %u/%u%s", session.ch.charges,
++    pe_fmt(out, size, "Spellweave %u/%u%s", session.ch.charges,
+              pe_style_definition(PE_STYLE_CHANNELER)->channeler.max_charges,
+              session.ch.cracked ? ", cracked" : "");
+     return;
+   }
+   int phase = bulwark_phase();
+-  snprintf(out, size, "%s, counter %u, rally +%u",
++  pe_fmt(out, size, "%s, counter %u, rally +%u",
+            phase == PE_BW_GUARDED   ? "Guarded"
+            : phase == PE_BW_EXPOSED ? "Exposed"
+                                     : "Neither",
+@@ -1087,15 +1088,15 @@ static const PeStyleDef *chosen_style(void) {
+ }
+ static void chosen_benefit(char *out, unsigned size) {
+   const PeStyleDef *d = chosen_style();
+-  snprintf(out, size, "%s",
++  pe_fmt(out, size, "%s",
+            d->id == PE_STYLE_ORIGINAL ? "Vanilla combat" : d->benefit);
+ }
+ static void chosen_tradeoff(char *out, unsigned size) {
+   const PeStyleDef *d = chosen_style();
+-  snprintf(out, size, "%s", d->id == PE_STYLE_ORIGINAL ? "-" : d->limitation);
++  pe_fmt(out, size, "%s", d->id == PE_STYLE_ORIGINAL ? "-" : d->limitation);
+ }
+ static void all_styles(char *out, unsigned size) {
+-  snprintf(out, size, "Quickstep, Bulwark, Striker, Channeler");
++  pe_fmt(out, size, "Quickstep, Bulwark, Striker, Channeler");
+ }
+ /* Choice names in PeStyleId order, so the saved index is the style. */
+ static const char *const style_names[PE_STYLE_COUNT] = {
+diff --git a/mods/pe_wardrobe/adapters/pe1/pe1_costumes.c b/mods/pe_wardrobe/adapters/pe1/pe1_costumes.c
+index 59376ff28..727574f16 100644
+--- a/mods/pe_wardrobe/adapters/pe1/pe1_costumes.c
++++ b/mods/pe_wardrobe/adapters/pe1/pe1_costumes.c
+@@ -14,6 +14,7 @@
+  * bundles the Wardrobe loads (pe_skin_loader.c); one whose folder is missing stays hidden.
+  */
+ #include <ctype.h>
++#include "../../../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <string.h>
+ 
+@@ -26,7 +27,7 @@ static char s_costume_key[PE_SKINS][PE_KEY_MAX];
+ static PeCostume s_costume[PE_SKINS];
+ 
+ static void pe_slug(char *out, size_t size, const char *name) {
+-    size_t n = (size_t)snprintf(out, size, "pe1/");
++    size_t n = (size_t)pe_fmt(out, size, "pe1/");
+     int gap = 0;
+     for (; *name && n + 1 < size; ++name) {
+         const unsigned char c = (unsigned char)*name;
+diff --git a/mods/pe_wardrobe/adapters/pe1/pe1_npc_skin.c b/mods/pe_wardrobe/adapters/pe1/pe1_npc_skin.c
+index 9b5c7d53c..59262f2ce 100644
+--- a/mods/pe_wardrobe/adapters/pe1/pe1_npc_skin.c
++++ b/mods/pe_wardrobe/adapters/pe1/pe1_npc_skin.c
+@@ -6,6 +6,7 @@
+  * kept: sums start at 0 and add left to right, round() is half to even (nearbyint), dicts keep the
+  * last value written for a key, sorted() sorts. */
+ #include <math.h>
++#include "../../../host/ui/pe_ui.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -559,7 +560,7 @@ int pe1_npc_skin_build(PeImpPe *pe, const Pe1NpcSpec *spec, const PeImpProgress
+     out->room_rows = (int)rd32(out->rooms.b + 4);
+     out->vertices = (int)rd16(model.b + 6);
+     out->quads = c->md.pk[0], out->tris = c->md.pk[1], out->groups = scan.ncluts;
+-    snprintf(out->log, sizeof out->log, "%s: %d parts -> %d, %d room animations", spec->name ? spec->name : "skin",
++    pe_fmt(out->log, sizeof out->log, "%s: %d parts -> %d, %d room animations", spec->name ? spec->name : "skin",
+              c->md.parts, c->L.n, out->room_rows);
+     rc = 0;
+ done:
+diff --git a/mods/pe_wardrobe/pe_packs.c b/mods/pe_wardrobe/pe_packs.c
+index 48f59bc8c..54a533ccc 100644
+--- a/mods/pe_wardrobe/pe_packs.c
++++ b/mods/pe_wardrobe/pe_packs.c
+@@ -2,6 +2,7 @@
+ /* Desktop ZIP packs are optional providers. The native build keeps profile keys
+  * and built-in costumes; it does not acquire desktop download/ZIP dependencies. */
+ #include <stddef.h>
++#include "../host/ui/pe_ui.h"
+ void pe_packs_scan(void) {}
+ void pe_packs_register(void) {}
+ void pe_packs_page_register(void) {}
+@@ -11,6 +12,7 @@ int pe_pack_read(const char *ref,const char *name,unsigned char **data,unsigned
+ }
+ int pe_pack_has(const char *ref,const char *name) {(void)ref;(void)name;return 0;}
+ #else
++#include "../host/ui/pe_ui.h"
+ /*
+  * Character packs (bridge findings D8 §3, format v1): costumes a player drops into
+  * <preferences>/packs/, either as a plain zip or as the same layout unzipped in a folder:
+@@ -573,13 +575,13 @@ static const char *pe_pack_name(unsigned i) {
+ }
+ static void pe_pack_status(char *out, unsigned size) {
+     const PePack *p = s_packs && s_sel < s_packs ? s_pack[s_sel] : NULL;
+-    if (!p) snprintf(out, size, "Drop pack .zip files or folders in the folder below, then restart");
+-    else if (p->refused[0]) snprintf(out, size, "Refused: %s", p->refused);
+-    else if (p->refused_chars) snprintf(out, size, "%d characters; %d refused (see pe_mods.log)", p->nchars, p->refused_chars);
+-    else snprintf(out, size, "%d characters loaded (%s)", p->nchars, p->id);
++    if (!p) pe_fmt(out, size, "Drop pack .zip files or folders in the folder below, then restart");
++    else if (p->refused[0]) pe_fmt(out, size, "Refused: %s", p->refused);
++    else if (p->refused_chars) pe_fmt(out, size, "%d characters; %d refused (see pe_mods.log)", p->nchars, p->refused_chars);
++    else pe_fmt(out, size, "%d characters loaded (%s)", p->nchars, p->id);
+ }
+ static void pe_pack_folder(char *out, unsigned size) {
+-    snprintf(out, size, "%s%s", s_dir[0] ? s_dir : PE_PACKS_DIR, s_skipped ? "  (more than 16 packs: some not read)" : "");
++    pe_fmt(out, size, "%s%s", s_dir[0] ? s_dir : PE_PACKS_DIR, s_skipped ? "  (more than 16 packs: some not read)" : "");
+ }
+ 
+ void pe_packs_page_register(void) {
+diff --git a/mods/pe_wardrobe/pe_wardrobe.c b/mods/pe_wardrobe/pe_wardrobe.c
+index c1107cd40..7a930104f 100644
+--- a/mods/pe_wardrobe/pe_wardrobe.c
++++ b/mods/pe_wardrobe/pe_wardrobe.c
+@@ -24,6 +24,7 @@
+  * now locks comes off there, its key kept, and is worn again once the rule allows it.
+  */
+ #include <stdio.h>
++#include "../host/ui/pe_ui.h"
+ #include <string.h>
+ 
+ #include "pe_wardrobe.h"
+@@ -264,10 +265,10 @@ static void pe_default(void) {
+ 
+ static void pe_status(char *out, unsigned size) {
+     const PeCostume *c = pe_worn();
+-    snprintf(out, size, pe_l10n_ui("Wearing %s   Junk %u"), c ? pe_l10n_ui(c->name) : pe_l10n_ui("Aya's own"), pe_ward_junk());
++    pe_fmt(out, size, pe_l10n_ui("Wearing %s   Junk %u"), c ? pe_l10n_ui(c->name) : pe_l10n_ui("Aya's own"), pe_ward_junk());
+ }
+ 
+-static void pe_result(char *out, unsigned size) { snprintf(out, size, "%s", pe_ward_last_said()); }
++static void pe_result(char *out, unsigned size) { pe_fmt(out, size, "%s", pe_ward_last_said()); }
+ 
+ /* ---- `wardrobe` v1 (shops): Aya's own clothes, then every costume that can be worn now ---- */
+ static const PeCostume *pe_ward_costume(int k, int *own) {
+diff --git a/packaging/windows/parasite-eve.rc.in b/packaging/windows/parasite-eve.rc.in
+new file mode 100644
+index 000000000..1759bd312
+--- /dev/null
++++ b/packaging/windows/parasite-eve.rc.in
+@@ -0,0 +1,28 @@
++/* Windows resources for the game: the icon Explorer, the taskbar and Alt-Tab show. */
++#pragma code_page(65001)
++
++/* Icon group 1: Explorer, the taskbar and Alt-Tab all look for this one. */
++1 ICON "@PE_WINDOWS_ICON@"
++
++1 VERSIONINFO
++FILEVERSION 1,0,0,0
++PRODUCTVERSION 1,0,0,0
++FILEOS 0x40004L
++FILETYPE 0x1L
++BEGIN
++    BLOCK "StringFileInfo"
++    BEGIN
++        BLOCK "080404b0"
++        BEGIN
++            VALUE "CompanyName", "metalmouse"
++            VALUE "FileDescription", "Parasite Eve (Chinese)"
++            VALUE "FileVersion", "1.0.0.0"
++            VALUE "ProductName", "Parasite Eve 1 - Chinese PC port"
++            VALUE "ProductVersion", "1.0.0.0"
++        END
++    END
++    BLOCK "VarFileInfo"
++    BEGIN
++        VALUE "Translation", 0x804, 1200
++    END
++END
+diff --git a/src/main/boot/main.c b/src/main/boot/main.c
+index b53d5e03d..9e8fd77d4 100644
+--- a/src/main/boot/main.c
++++ b/src/main/boot/main.c
+@@ -259,8 +259,78 @@ static int Host_OpenDisc(PeDisc *disc, const char *path) {
+     if (!ok) SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "PS5 disc open failed: %s", absolute);
+     return ok;
+ }
++
++/* PS5 always stores disc paths as given. */
++static const char *Host_PortablePath(const char *path) { return path; }
++#else
++/* Desktop: a disc path that is not absolute is resolved against the executable's
++ * own folder, so a portable copy keeps working from any working directory and
++ * after the whole folder is moved or renamed. Absolute paths are left as they are. */
++static const char *Host_ExecutableDir(void) {
++    static char dir[4096];
++    static int ready;
++    if (!ready) {
++        const char *base = SDL_GetBasePath();
++        if (base) {
++            snprintf(dir, sizeof(dir), "%s", base);
++            size_t length = strlen(dir);
++            while (length > 1 && (dir[length - 1] == '/' || dir[length - 1] == '\\')) dir[--length] = '\0';
++        }
++        ready = 1;
++    }
++    return dir;
++}
++
++static int Host_IsAbsolutePath(const char *path) {
++    if (!path || !*path) return 0;
++#ifdef _WIN32
++    if (((path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z')) && path[1] == ':') return 1;
++    if ((path[0] == '\\' || path[0] == '/') && (path[1] == '\\' || path[1] == '/')) return 1;
++#else
++    if (path[0] == '/') return 1;
++#endif
++    return 0;
++}
++
++static int Host_DataPath(char *out, size_t capacity, const char *path) {
++    int n;
++    if (Host_IsAbsolutePath(path)) n = snprintf(out, capacity, "%s", path);
++    else n = snprintf(out, capacity, "%s/%s", Host_ExecutableDir(), path);
++    if (n < 0 || (size_t)n >= capacity) {
++        if (capacity) out[0] = '\0';
++        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Disc path too long: %.200s", path);
++        return 0;
++    }
++    return 1;
++}
++
++/* The form written to the TOML: relative when the image sits inside the
++ * executable's folder (that is what makes the pack portable), absolute otherwise. */
++static const char *Host_PortablePath(const char *path) {
++    const char *dir = Host_ExecutableDir();
++    size_t n = strlen(dir);
++    if (!n || !path || !*path) return path;
++    for (size_t i = 0; i < n; ++i) {
++#ifdef _WIN32
++        char a = dir[i], b = path[i];
++        if (a == '\\') a = '/';
++        if (b == '\\') b = '/';
++        if (a >= 'A' && a <= 'Z') a = (char)(a - 'A' + 'a');
++        if (b >= 'A' && b <= 'Z') b = (char)(b - 'A' + 'a');
++        if (a != b) return path;
+ #else
+-#define Host_OpenDisc pe_disc_open
++        if (dir[i] != path[i]) return path;
++#endif
++    }
++    while (path[n] == '/' || path[n] == '\\') ++n;
++    return path[n] ? path + n : path;
++}
++
++static int Host_OpenDisc(PeDisc *disc, const char *path) {
++    char absolute[8192];
++    if (!Host_DataPath(absolute, sizeof(absolute), path)) return 0;
++    return pe_disc_open(disc, absolute);
++}
+ #endif
+ 
+ static int Host_SaveOptions(void);
+@@ -550,9 +620,13 @@ static const char *Host_HdValue(int row){if(row==0)return host_hd.development?(h
+ void Render_RefreshHdBackgrounds(void);
+ void MenuCard_RefreshHdBackground(void);
+ static void Host_HdApply(void) {
+-    if (!host_hd.development && *host_hd.active)
++    /* The renderer reads the pack directory from the environment, so publish it whatever
++     * selected the pack (installed download, user env var, or the local hd/ folder). */
++    if (*host_hd.active)
+         SDL_setenv_unsafe("PE_HD_BACKGROUNDS",host_hd.active,1);
+     Psyz_GpuSetSpriteAtlasesEnabled(host_hd.enabled);
++    SDL_Log("HD backgrounds: enabled=%d development=%d dir=%s env=%s", host_hd.enabled, host_hd.development,
++            host_hd.active, SDL_getenv("PE_HD_BACKGROUNDS") ? SDL_getenv("PE_HD_BACKGROUNDS") : "(null)");
+     Render_RefreshHdBackgrounds();
+     MenuCard_RefreshHdBackground();
+ }
+@@ -564,6 +638,29 @@ static void Host_HdAction(int row){
+     if(row==2&&!*host_hd.active){SDL_strlcpy(host_hd.message,"No installed background pack to verify.",sizeof(host_hd.message));return;}
+     host_hd.verify_only=row==2;host_hd.success=0;SDL_SetAtomicInt(&host_hd.cancel,0);SDL_SetAtomicInt(&host_hd.done,0);SDL_SetAtomicInt(&host_hd.progress,0);SDL_SetAtomicInt(&host_hd.busy,1);SDL_strlcpy(host_hd.message,row==2?"Verifying installed files...":"Checking latest background pack...",sizeof(host_hd.message));host_hd.thread=SDL_CreateThread(HdWorker,"HD backgrounds",NULL);if(!host_hd.thread){SDL_SetAtomicInt(&host_hd.busy,0);SDL_strlcpy(host_hd.message,"Could not start download.",sizeof(host_hd.message));}
+ }
++/* A pack shipped beside the executable (hd/ holding manifest.json) is used as a local
++ * preview, so a portable copy needs no environment variable and no first-run download. */
++static const char *Host_LocalHdPack(void) {
++    static char dir[4096];
++    char manifest[4200];
++    const char *base;
++    SDL_PathInfo info;
++
++    if (dir[0]) return dir;
++    base = SDL_GetBasePath();
++    if (!base || !*base) return NULL;
++    if (snprintf(dir, sizeof(dir), "%shd", base) >= (int)sizeof(dir)) { dir[0] = 0; return NULL; }
++    if (snprintf(manifest, sizeof(manifest), "%s/manifest.json", dir) >= (int)sizeof(manifest)) {
++        dir[0] = 0;
++        return NULL;
++    }
++    if (!SDL_GetPathInfo(manifest, &info) || info.type != SDL_PATHTYPE_FILE) {
++        dir[0] = 0;
++        return NULL;
++    }
++    return dir;
++}
++
+ static void Host_HdInit(void){
+     const char *slash=strrchr(host_options.user_file,'/');const char *back=strrchr(host_options.user_file,'\\');if(back&&(!slash||back>slash))slash=back;if(!slash)return;
+     int n=snprintf(host_hd.root,sizeof(host_hd.root),"%.*s/mods/upscale",(int)(slash-host_options.user_file),host_options.user_file);if(n<0||(size_t)n>=sizeof(host_hd.root)||!SDL_CreateDirectory(host_hd.root))return;
+@@ -577,9 +674,18 @@ static void Host_HdInit(void){
+         }else host_hd.active[0]=0;
+         cJSON_Delete(j);
+     }
+-    const char *dev=SDL_getenv("PE_HD_BACKGROUNDS");if(dev&&*dev){host_hd.development=1;host_hd.enabled=1;SDL_strlcpy(host_hd.active,dev,sizeof(host_hd.active));}
++    /* A pack beside the executable is a local preview; the Graphics/Mods switch still owns
++     * whether it is drawn, so players can turn HD off without moving files. */
++    const char *env=SDL_getenv("PE_HD_BACKGROUNDS");const char *local=(!env||!*env)?Host_LocalHdPack():NULL;
++    if(env&&*env){host_hd.development=1;host_hd.enabled=1;SDL_strlcpy(host_hd.active,env,sizeof(host_hd.active));}
++    else if(local){host_hd.development=1;host_hd.enabled=host_options.hd_backgrounds;SDL_strlcpy(host_hd.active,local,sizeof(host_hd.active));}
+     else if(*host_hd.active)SDL_setenv_unsafe("PE_HD_BACKGROUNDS",host_hd.active,1);
+-    Psyz_GpuSetSpriteAtlasesEnabled(host_hd.enabled);curl_global_init(CURL_GLOBAL_DEFAULT);
++    /* Publish the resolved pack now: the renderer reads it back from the environment. */
++    if(*host_hd.active)SDL_setenv_unsafe("PE_HD_BACKGROUNDS",host_hd.active,1);
++    Psyz_GpuSetSpriteAtlasesEnabled(host_hd.enabled);
++    SDL_Log("HD backgrounds init: enabled=%d development=%d dir=%s env=%s", host_hd.enabled, host_hd.development,
++            host_hd.active, SDL_getenv("PE_HD_BACKGROUNDS") ? SDL_getenv("PE_HD_BACKGROUNDS") : "(null)");
++    curl_global_init(CURL_GLOBAL_DEFAULT);
+ }
+ static void Host_HdStop(void){if(host_hd.thread){SDL_CompareAndSwapAtomicInt(&host_hd.cancel,0,1);SDL_WaitThread(host_hd.thread,NULL);host_hd.thread=NULL;}curl_global_cleanup();}
+ 
+@@ -1191,9 +1297,9 @@ static int Host_SaveOptions(void) {
+         host_options.speed_toggle ? "true" : "false",
+         host_options.analog_run_threshold
+     );
+-    Host_WriteString(file, host_options.discs[0]);
++    Host_WriteString(file, Host_PortablePath(host_options.discs[0]));
+     fputs("\ndisc2 = ", file);
+-    Host_WriteString(file, host_options.discs[1]);
++    Host_WriteString(file, Host_PortablePath(host_options.discs[1]));
+ 
+     fprintf(file,"\n\n[mods]\nhd_backgrounds = %s\n",host_options.hd_backgrounds?"true":"false");
+ #ifdef PE_PS5
+@@ -5278,6 +5384,77 @@ static void Host_PortableMode(void) {
+ #endif
+ }
+ #include "welcome.h"
++
++/* Launch credit card: the patch credit, shown briefly before the game window.
++ * Any key, click or pad button closes it early; otherwise it closes itself. */
++static void Host_CreditSplash(void) {
++    enum { CARD_W = 720, CARD_H = 300 };
++    SDL_Window *window;
++    SDL_Renderer *renderer;
++    SDL_Texture *texture = NULL;
++    OverlayLayout layout;
++    Uint64 deadline;
++    int texW = 0, texH = 0;
++
++    if (!OverlayFontReady()) return;
++    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return;
++    window = SDL_CreateWindow("Parasite Eve", CARD_W, CARD_H, SDL_WINDOW_HIGH_PIXEL_DENSITY);
++    if (!window) {
++        SDL_QuitSubSystem(SDL_INIT_VIDEO);
++        return;
++    }
++    renderer = SDL_CreateRenderer(window, NULL);
++    if (!renderer) {
++        SDL_DestroyWindow(window);
++        SDL_QuitSubSystem(SDL_INIT_VIDEO);
++        return;
++    }
++    SDL_SetRenderDrawColor(renderer, 8, 10, 18, 255);
++    SDL_RenderClear(renderer);
++    SDL_RenderPresent(renderer);
++
++    layout.scale = 1.0f;
++    layout.w = CARD_W;
++    layout.h = CARD_H;
++    layout.x = 0;
++    layout.y = 0;
++    if (OverlaySurfaceResize(&s_overlaySurface, CARD_W, CARD_H)) {
++        int i;
++        for (i = 0; i < CARD_W * CARD_H; ++i) {
++            uint8_t *p = s_overlaySurface.pixels + (size_t)i * 4u;
++            p[0] = 10; p[1] = 13; p[2] = 24; p[3] = 255;
++        }
++        DrawText(&s_overlaySurface, CARD_W * 0.5f, 108.0f, 28.0f,
++                 "哔哩哔哩：metalmouse汉化/移植", (Color){1.0f, 1.0f, 1.0f, 1.0f}, ALIGN_CENTRE);
++        DrawText(&s_overlaySurface, CARD_W * 0.5f, 166.0f, 24.0f,
++                 "免费分享 / 请勿商用", (Color){0.76f, 0.82f, 0.94f, 1.0f}, ALIGN_CENTRE);
++        DrawText(&s_overlaySurface, CARD_W * 0.5f, 234.0f, 13.0f,
++                 "Parasite Eve    PC 中文绿色版", (Color){0.42f, 0.48f, 0.60f, 1.0f}, ALIGN_CENTRE);
++        SDL_Log("Credit card: base=%s latin=%d cjk=%d pixel=%d surface=%dx%d",
++                SDL_GetBasePath() ? SDL_GetBasePath() : "(none)", OverlayFontReady(),
++                OverlayCjkFontReady(), OverlayPixelFontReady(),
++                s_overlaySurface.w, s_overlaySurface.h);
++        Host_PresentOverlaySurface(renderer, window, layout, 1, &texture, &texW, &texH);
++    }
++
++    deadline = SDL_GetTicks() + 3500;
++    while (deadline && SDL_GetTicks() < deadline) {
++        SDL_Event event;
++        while (SDL_PollEvent(&event)) {
++            if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_KEY_DOWN ||
++                event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
++                event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
++                deadline = 0;
++                break;
++            }
++        }
++        SDL_Delay(30);
++    }
++    if (texture) SDL_DestroyTexture(texture);
++    SDL_DestroyRenderer(renderer);
++    SDL_DestroyWindow(window);
++    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
++}
+ #endif
+ 
+ int main(int argc, char **argv) {
+@@ -5330,6 +5507,7 @@ int main(int argc, char **argv) {
+     snprintf(host_executable, sizeof(host_executable), "%s%s", SDL_GetBasePath() ? SDL_GetBasePath() : "",
+              Welcome_FileName(argv[0]));
+     const int first_launch = interactive && Host_FirstLaunch();
++    if (interactive && !setup_argument) Host_CreditSplash();
+     if (interactive && (first_launch || setup_argument)) {
+         /* --setup: the current preferences fill the disc rows before the storage may change. */
+         if (!first_launch) Host_InitOptions(interactive);
+diff --git a/src/main/boot/settings_overlay.h b/src/main/boot/settings_overlay.h
+index 5691519b0..ceb7d5144 100644
+--- a/src/main/boot/settings_overlay.h
++++ b/src/main/boot/settings_overlay.h
+@@ -636,6 +636,21 @@ static void DrawChevron(OverlaySurface *s, float cx, float cy, float size,
+ static stbtt_fontinfo s_font;
+ static int s_fontState;
+ 
++/* Optional CJK fallback font and English-to-Chinese table, both read from the
++ * executable's own folder so the portable pack needs no install step. */
++static stbtt_fontinfo s_cjkFont;
++static int s_cjkState;
++static unsigned char *s_cjkData;
++/* 12 px pixel font for small Chinese labels (credit line, footer): never scaled. */
++static stbtt_fontinfo s_pixelFont;
++static int s_pixelState;
++static unsigned char *s_pixelData;
++static char *s_zhBuffer;
++static const char *s_zhEn[1400];
++static const char *s_zhZh[1400];
++static int s_zhCount;
++static int s_zhState;
++
+ static int OverlayFontReady(void) {
+     int offset;
+ 
+@@ -650,15 +665,194 @@ static int OverlayFontReady(void) {
+     return 1;
+ }
+ 
++/* Reads a whole file beside the executable into memory; NULL when absent. */
++static void *OverlayReadAsset(const char *name, size_t limit, size_t *size_out) {
++    char path[4096];
++    const char *base = SDL_GetBasePath();
++    SDL_IOStream *io;
++    Sint64 size;
++    void *data;
++
++    if (!base || !*base) return NULL;
++    if (snprintf(path, sizeof(path), "%s%s", base, name) >= (int)sizeof(path)) return NULL;
++    io = SDL_IOFromFile(path, "rb");
++    if (!io) return NULL;
++    size = SDL_GetIOSize(io);
++    if (size <= 0 || (size_t)size > limit) {
++        SDL_CloseIO(io);
++        return NULL;
++    }
++    data = SDL_malloc((size_t)size + 1);
++    if (!data) { SDL_CloseIO(io); return NULL; }
++    SDL_SeekIO(io, 0, SDL_IO_SEEK_SET);
++    if (!SDL_ReadIO(io, data, (size_t)size)) {
++        SDL_free(data);
++        SDL_CloseIO(io);
++        return NULL;
++    }
++    SDL_CloseIO(io);
++    ((char *)data)[size] = '\0';
++    if (size_out) *size_out = (size_t)size;
++    return data;
++}
++
++static int OverlayCjkFontReady(void) {
++    size_t size = 0;
++    int offset;
++
++    if (s_cjkState != 0) return s_cjkState > 0;
++    s_cjkState = -1;
++    s_cjkData = OverlayReadAsset("fonts/ui_cjk.ttf", 96u << 20, &size);
++    if (!s_cjkData) {
++        SDL_Log("CJK font not found (fonts/ui_cjk.ttf); menu text stays Latin");
++        return 0;
++    }
++    offset = stbtt_GetFontOffsetForIndex(s_cjkData, 0);
++    if (offset < 0 || (size_t)offset >= size || !stbtt_InitFont(&s_cjkFont, s_cjkData, offset)) {
++        SDL_free(s_cjkData);
++        s_cjkData = NULL;
++        return 0;
++    }
++    s_cjkState = 1;
++    return 1;
++}
++
++static int OverlayPixelFontReady(void) {
++    size_t size = 0;
++    int offset;
++
++    if (s_pixelState != 0) return s_pixelState > 0;
++    s_pixelState = -1;
++    s_pixelData = OverlayReadAsset("fonts/ui_pixel.ttf", 32u << 20, &size);
++    if (!s_pixelData) return 0;
++    offset = stbtt_GetFontOffsetForIndex(s_pixelData, 0);
++    if (offset < 0 || (size_t)offset >= size || !stbtt_InitFont(&s_pixelFont, s_pixelData, offset)) {
++        SDL_free(s_pixelData);
++        s_pixelData = NULL;
++        return 0;
++    }
++    s_pixelState = 1;
++    return 1;
++}
++
++static int OverlayZhReady(void) {
++    char *line, *next;
++    size_t size = 0;
++
++    if (s_zhState != 0) return s_zhState > 0;
++    s_zhState = -1;
++    s_zhBuffer = OverlayReadAsset("fonts/ui_zh.tsv", 4u << 20, &size);
++    if (!s_zhBuffer) return 0;
++    line = s_zhBuffer;
++    while (*line && s_zhCount < (int)(sizeof(s_zhEn) / sizeof(s_zhEn[0]))) {
++        char *tab;
++        next = strchr(line, '\n');
++        if (next) *next++ = '\0';
++        if ((tab = strchr(line, '\t')) != NULL) {
++            *tab++ = '\0';
++            s_zhEn[s_zhCount] = line;
++            s_zhZh[s_zhCount] = tab;
++            ++s_zhCount;
++        }
++        if (!next) break;
++        line = next;
++    }
++    SDL_Log("Chinese menu strings loaded: %d", s_zhCount);
++    s_zhState = s_zhCount > 0 ? 1 : -1;
++    return s_zhState > 0;
++}
++
++/* The Chinese form of a menu string, or the original when the table has none.
++ * Compared case-insensitively: several labels are upper-cased before drawing. */
++static int OverlayAsciiEqualFold(const char *a, const char *b) {
++    for (; *a && *b; ++a, ++b) {
++        char x = *a, y = *b;
++        if (x >= 'A' && x <= 'Z') x = (char)(x - 'A' + 'a');
++        if (y >= 'A' && y <= 'Z') y = (char)(y - 'A' + 'a');
++        if (x != y) return 0;
++    }
++    return *a == *b;
++}
++
++static const char *UiText(const char *text) {
++    static char disc[4][16];
++    static unsigned discNext;
++
++    if (!text || !*text) return text;
++    if (!OverlayZhReady()) return text;
++    for (int i = 0; i < s_zhCount; ++i) {
++        if (!strcmp(s_zhEn[i], text)) return s_zhZh[i];
++    }
++    for (int i = 0; i < s_zhCount; ++i) {
++        if (OverlayAsciiEqualFold(s_zhEn[i], text)) return s_zhZh[i];
++    }
++    /* "Disc 1"/"Disc 2" and "Card 1"/"Card 2" are built at run time. */
++    if (!strncmp(text, "Disc ", 5) && text[5] >= '1' && text[5] <= '2' && !text[6]) {
++        char *out = disc[discNext++ & 3u];
++        snprintf(out, sizeof(disc[0]), "光盘 %c", text[5]);
++        return out;
++    }
++    if (!strncmp(text, "Card ", 5) && text[5] >= '1' && text[5] <= '2' && !text[6]) {
++        char *out = disc[discNext++ & 3u];
++        snprintf(out, sizeof(disc[0]), "记忆卡 %c", text[5]);
++        return out;
++    }
++    return text;
++}
++
++/* One UTF-8 code point; advances past it. Malformed bytes yield U+FFFD, one step. */
++static unsigned OverlayCodepoint(const char **at) {
++    const unsigned char *s = (const unsigned char *)*at;
++    unsigned cp;
++    int extra;
++
++    if (s[0] < 0x80) {
++        *at += 1;
++        return s[0];
++    } else if ((s[0] & 0xE0) == 0xC0) {
++        cp = s[0] & 0x1Fu; extra = 1;
++    } else if ((s[0] & 0xF0) == 0xE0) {
++        cp = s[0] & 0x0Fu; extra = 2;
++    } else if ((s[0] & 0xF8) == 0xF0) {
++        cp = s[0] & 0x07u; extra = 3;
++    } else {
++        *at += 1;
++        return 0xFFFD;
++    }
++    for (int i = 1; i <= extra; ++i) {
++        if (!s[i] || (s[i] & 0xC0) != 0x80) {
++            *at += 1;
++            return 0xFFFD;
++        }
++        cp = (cp << 6) | (s[i] & 0x3Fu);
++    }
++    *at += extra + 1;
++    return cp;
++}
++
++/* Plex for Latin and apart symbols, the pixel font for small CJK labels, the CJK font otherwise. */
++static stbtt_fontinfo *OverlayFontFor(unsigned cp, float em) {
++    if (cp < 0x80) return &s_font;
++    if (em <= 13.5f && OverlayPixelFontReady() && stbtt_FindGlyphIndex(&s_pixelFont, (int)cp))
++        return &s_pixelFont;
++    if (OverlayCjkFontReady() && stbtt_FindGlyphIndex(&s_cjkFont, (int)cp)) return &s_cjkFont;
++    if (stbtt_FindGlyphIndex(&s_font, (int)cp)) return &s_font;
++    if (s_cjkState > 0) return &s_cjkFont;
++    return &s_font;
++}
++
+ static float TextWidth(const char *text, float em) {
+-    float scale = stbtt_ScaleForMappingEmToPixels(&s_font, em);
++    const char *at = UiText(text);
+     float width = 0.0f;
+ 
+-    for (; *text != '\0'; text++) {
++    if (!OverlayFontReady()) return 0.0f;
++    while (*at) {
++        unsigned cp = OverlayCodepoint(&at);
++        stbtt_fontinfo *font = OverlayFontFor(cp, em);
++        float scale = stbtt_ScaleForMappingEmToPixels(font, em);
+         int advance, bearing;
+ 
+-        stbtt_GetCodepointHMetrics(&s_font, (unsigned char)*text, &advance,
+-                                   &bearing);
++        stbtt_GetCodepointHMetrics(font, (int)cp, &advance, &bearing);
+         width += (float)advance * scale;
+     }
+     return width;
+@@ -670,17 +864,20 @@ static void DrawText(OverlaySurface *s, float x, float baseline, float em,
+                      const char *text, Color c, TextAlign align) {
+     enum { GLYPH_MAX = 256 };
+     static uint8_t glyph[GLYPH_MAX * GLYPH_MAX];
+-    float scale = stbtt_ScaleForMappingEmToPixels(&s_font, em);
++    const char *at = UiText(text);
+     float width = TextWidth(text, em);
+ 
++    if (!OverlayFontReady()) return;
+     x -= align == ALIGN_CENTRE ? width * 0.5f
+          : align == ALIGN_RIGHT ? width : 0.0f;
+-    for (; *text != '\0'; text++) {
+-        int codepoint = (unsigned char)*text;
++    while (*at) {
++        unsigned cp = OverlayCodepoint(&at);
++        stbtt_fontinfo *font = OverlayFontFor(cp, em);
++        float scale = stbtt_ScaleForMappingEmToPixels(font, em);
+         int advance, bearing, x0, y0, x1, y1, gx, gy;
+ 
+-        stbtt_GetCodepointHMetrics(&s_font, codepoint, &advance, &bearing);
+-        stbtt_GetCodepointBitmapBox(&s_font, codepoint, scale, scale, &x0, &y0,
++        stbtt_GetCodepointHMetrics(font, (int)cp, &advance, &bearing);
++        stbtt_GetCodepointBitmapBox(font, (int)cp, scale, scale, &x0, &y0,
+                                     &x1, &y1);
+         if (x1 - x0 > 0 && y1 - y0 > 0 && x1 - x0 <= GLYPH_MAX &&
+             y1 - y0 <= GLYPH_MAX) {
+@@ -688,8 +885,8 @@ static void DrawText(OverlaySurface *s, float x, float baseline, float em,
+             int ox = (int)floorf(x + 0.5f) + x0;
+             int oy = (int)floorf(baseline + 0.5f) + y0;
+ 
+-            stbtt_MakeCodepointBitmap(&s_font, glyph, gw, gh, gw, scale, scale,
+-                                      codepoint);
++            stbtt_MakeCodepointBitmap(font, glyph, gw, gh, gw, scale, scale,
++                                      (int)cp);
+             for (gy = 0; gy < gh; gy++) {
+                 for (gx = 0; gx < gw; gx++) {
+                     uint8_t coverage = glyph[gy * gw + gx];
+@@ -928,16 +1125,28 @@ static void LookArrow(OverlaySurface *s, float x, float y, float size, int dir,
+ 
+ /* Letter-spaced text (`track` pixels between letters). */
+ static float SpacedWidth(const char *text, float em, float track) {
+-    const size_t n = strlen(text);
++    const char *at = text;
++    int n = 0;
++
++    while (*at) { OverlayCodepoint(&at); ++n; }
+     return TextWidth(text, em) + (n > 1 ? (float)(n - 1) * track : 0.0f);
+ }
+ 
+ static void DrawSpaced(OverlaySurface *s, float x, float baseline, float em, float track, const char *text, Color c,
+                        TextAlign align) {
+-    char one[2] = {0, 0};
++    char one[8];
++    const char *at = UiText(text);
++
+     if (align != ALIGN_LEFT) x -= SpacedWidth(text, em, track) * (align == ALIGN_CENTRE ? 0.5f : 1.0f);
+-    for (; *text; text++) {
+-        one[0] = *text;
++    while (*at) {
++        const char *prev = at;
++        size_t length;
++
++        OverlayCodepoint(&at);
++        length = (size_t)(at - prev);
++        if (length >= sizeof(one)) length = sizeof(one) - 1;
++        memcpy(one, prev, length);
++        one[length] = '\0';
+         DrawText(s, x, baseline, em, one, c, ALIGN_LEFT);
+         x += TextWidth(one, em) + track;
+     }
+@@ -949,34 +1158,60 @@ static void UpperCopy(char *out, size_t size, const char *in) {
+     out[i] = '\0';
+ }
+ 
+-/* Word-wrap `text` into up to `lines` lines of at most `width` pixels; the last line takes the rest. */
++/* Word-wrap `text` into up to `lines` lines of at most `width` pixels; the last line takes the rest.
++ * Measured per UTF-8 code point, so Chinese wraps between characters while Latin still prefers the
++ * last space before the edge. */
+ static void DrawWrapped(OverlaySurface *s, float x, float baseline, float step, float width, float em, int lines,
+                         const char *text, Color c) {
+-    char line[320];
++    char line[512];
++    const char *at = UiText(text);
+     int n;
+-    for (n = 0; n < lines && text && *text; n++) {
+-        size_t fit = 0, i = 0;
+-        if (n < lines - 1)
+-            for (;;) {
+-                size_t next = i;
+-                while (text[next] && text[next] != ' ') next++;
+-                if (next >= sizeof line) break;
+-                memcpy(line, text, next);
+-                line[next] = '\0';
+-                if (fit && TextWidth(line, em) > width) break;
+-                fit = next;
+-                if (!text[next]) break;
+-                i = next + 1;
++
++    for (n = 0; n < lines && at && *at; n++) {
++        size_t used = 0, spaceUsed = 0;
++        const char *scan = at, *lastSpace = NULL;
++
++        while (*scan && used + 8 < sizeof(line)) {
++            const char *prev = scan;
++            size_t length;
++
++            OverlayCodepoint(&scan);
++            length = (size_t)(scan - prev);
++            memcpy(line + used, prev, length);
++            used += length;
++            line[used] = '\0';
++            if (length == 1 && *prev == ' ') {
++                lastSpace = scan;
++                spaceUsed = used;
++            }
++            if (used > length && TextWidth(line, em) > width) {
++                if (lastSpace && spaceUsed > length) {
++                    used = spaceUsed;
++                    line[used] = '\0';
++                    scan = lastSpace;
++                } else {
++                    used -= length;
++                    line[used] = '\0';
++                    scan = prev;
++                }
++                break;
+             }
+-        else
+-            fit = strlen(text);
+-        if (fit >= sizeof line) fit = sizeof line - 1;
+-        if (!fit) fit = strlen(text) < sizeof line - 1 ? strlen(text) : sizeof line - 1;
+-        memcpy(line, text, fit);
+-        line[fit] = '\0';
++        }
++        if (n == lines - 1) {                 /* the last line takes the rest */
++            while (*scan && used + 8 < sizeof(line)) {
++                const char *prev = scan;
++                size_t length;
++
++                OverlayCodepoint(&scan);
++                length = (size_t)(scan - prev);
++                memcpy(line + used, prev, length);
++                used += length;
++                line[used] = '\0';
++            }
++        }
+         DrawText(s, x, baseline + step * (float)n, em, line, c, ALIGN_LEFT);
+-        text += fit;
+-        while (*text == ' ') text++;
++        at = scan;
++        while (*at == ' ') ++at;
+     }
+ }
+ 
+@@ -1566,6 +1801,13 @@ static void PaintFooter(const Painter *p, int visibleRowCount) {
+                     p->state->page == OVERLAY_PAGE_MODS
+                         ? "Enter / click activate   PgUp/PgDn page   Esc resume"
+                         : "Up/Down select   Left/Right change   PgUp/PgDn page   Esc resume");
++        /* Credit line, top right of the help box: clearly readable, not a footnote. */
++        DrawText(p->surface, (float)(OVERLAY_PANEL_W - OVERLAY_PAD) * s,
++                 (footerTop / s + 26.0f) * s, 15.0f * s,
++                 "哔哩哔哩：metalmouse汉化/移植", WithAlpha(kLookText, 0.92f), ALIGN_RIGHT);
++        DrawText(p->surface, (float)(OVERLAY_PANEL_W - OVERLAY_PAD) * s,
++                 (footerTop / s + 46.0f) * s, 15.0f * s,
++                 "免费分享 / 请勿商用", WithAlpha(kLookDim, 1.0f), ALIGN_RIGHT);
+         return;
+     }
+     FillRoundRect(p->surface, (float)OVERLAY_PAD * s, footerTop,

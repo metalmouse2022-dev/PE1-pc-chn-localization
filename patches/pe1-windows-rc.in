@@ -1,0 +1,28 @@
+/* Windows resources for the game: the icon Explorer, the taskbar and Alt-Tab show. */
+#pragma code_page(65001)
+
+/* Icon group 1: Explorer, the taskbar and Alt-Tab all look for this one. */
+1 ICON "@PE_WINDOWS_ICON@"
+
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080404b0"
+        BEGIN
+            VALUE "CompanyName", "metalmouse"
+            VALUE "FileDescription", "Parasite Eve (Chinese)"
+            VALUE "FileVersion", "1.0.0.0"
+            VALUE "ProductName", "Parasite Eve 1 - Chinese PC port"
+            VALUE "ProductVersion", "1.0.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x804, 1200
+    END
+END

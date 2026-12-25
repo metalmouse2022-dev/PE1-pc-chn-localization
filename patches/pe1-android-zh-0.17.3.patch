@@ -1,0 +1,1413 @@
+diff --git a/.gitignore b/.gitignore
+index 7059e9af0..b7e966862 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -88,3 +88,6 @@ test_regex*.py
+ /harness/fixtures/cards/
+ /harness/fixtures/scenarios/
+ /build-harness/
++
++# Bundled disc images are hardlinked at build time (567 MB), never commit them
++android/app/src/main/assets/discs/
+diff --git a/android/app/build.gradle b/android/app/build.gradle
+index d47ac8de5..95acfa35b 100644
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@ -12,12 +12,12 @@ def peReleaseSigned = peKeystore != null && !peKeystore.isEmpty()
+ 
+ android {
+     namespace 'com.khasinski.parasiteeve'
+-    compileSdk 35
+-    ndkVersion '28.2.13676358'
++    compileSdk 34
++    ndkVersion '26.3.11579264'
+     defaultConfig {
+         applicationId 'com.khasinski.parasiteeve'
+         minSdk 26
+-        targetSdk 35
++        targetSdk 34
+         testInstrumentationRunner 'com.khasinski.parasiteeve.TouchControlsTest'
+         versionCode peMajor * 10000 + peMinor * 100 + pePatch
+         versionName "${peMajor}.${peMinor}.${pePatch}-android-experimental"
+@@ -37,9 +37,15 @@ android {
+         sourceCompatibility JavaVersion.VERSION_17
+         targetCompatibility JavaVersion.VERSION_17
+     }
++    // Bundled disc images and fonts are copied out of the APK on first launch: keep them
++    // stored (no deflate) so the copy streams straight from the APK at disk speed.
++    androidResources {
++        noCompress += ['chd', 'cue', 'bin', 'ttf', 'tsv']
++    }
+     sourceSets.main.java.srcDirs = ['src/main/java',
+         '../../third_party/psyz/external/SDL/android-project/app/src/main/java']
+     externalNativeBuild.cmake.path '../../CMakeLists.txt'
++    externalNativeBuild.cmake.version '3.31.6'
+     signingConfigs {
+         release {
+             if (peReleaseSigned) {
+diff --git a/android/app/src/main/AndroidManifest.xml b/android/app/src/main/AndroidManifest.xml
+index 6d6c24dfe..7cbd4f06b 100644
+--- a/android/app/src/main/AndroidManifest.xml
++++ b/android/app/src/main/AndroidManifest.xml
+@@ -5,7 +5,7 @@
+     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x400003" android:required="false" />
+     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+-    <application android:label="Parasite Eve" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" android:allowBackup="false">
++    <application android:label="寄生前夜" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" android:allowBackup="false">
+         <activity android:name=".GameActivity" android:exported="true" android:process=":game"
+             android:screenOrientation="sensorLandscape"
+             android:configChanges="layoutDirection|locale|fontScale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation" />
+diff --git a/android/app/src/main/java/com/khasinski/parasiteeve/GameActivity.java b/android/app/src/main/java/com/khasinski/parasiteeve/GameActivity.java
+index 99418bdc8..0feb9da74 100644
+--- a/android/app/src/main/java/com/khasinski/parasiteeve/GameActivity.java
++++ b/android/app/src/main/java/com/khasinski/parasiteeve/GameActivity.java
+@@ -12,118 +12,353 @@ public class GameActivity extends SDLActivity {
+     private static native void nativeTouchState(int buttons, int x, int y, int triggers);
+     private static native int nativeTouchStatus();
+ 
+-    /** Native SDL virtual controller, with independent pointer ownership for the stick. */
++    /** Native SDL virtual controller, with independent pointer ownership for the stick.
++     *  System buttons sit in a top strip (设置/F1/横竖/手柄/调整); the virtual pad can be
++     *  hidden and its elements dragged to a custom position in adjust mode. */
+     private final class TouchControls extends android.view.View implements Runnable {
+         final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+         final android.util.SparseArray<android.graphics.PointF> fingers = new android.util.SparseArray<>();
+-        final java.util.HashSet<Integer> settingsFingers = new java.util.HashSet<>();
++        final android.util.SparseArray<Integer> topFingers = new android.util.SparseArray<>();
++        final android.util.SparseArray<Integer> editFingers = new android.util.SparseArray<>();
+         final android.graphics.RectF[] buttons = new android.graphics.RectF[10];
+         final String[] labels = {"△", "○", "×", "□", "L1", "L2", "R1", "R2", "SELECT", "START"};
+         // SDL gamepad north/east/south/west, shoulders, triggers, back/start.
+         final int[] bits = {3, 1, 0, 2, 9, -1, 10, -2, 4, 6};
+-        final android.graphics.RectF settings = new android.graphics.RectF();
++        final android.graphics.RectF[] topButtons = new android.graphics.RectF[5];
++        final String[] topLabels = {"设置", "F1", "横竖", "手柄", "调整"};
++        final android.graphics.RectF[] editButtons = new android.graphics.RectF[4];
++        final String[] editLabels = {"－", "＋", "重置", "完成"};
++        /* Normalised centres: 0..9 the buttons above, 10 the stick. One set per orientation. */
++        final float[] nx = new float[11], ny = new float[11];
++        float padScale = 1f;
++        String layoutKey = "";
++        boolean hasCustom, padVisible = true, editMode;
++        int dragIndex = -1, dragFinger = -1;
++        float dragDx, dragDy;
+         int stick = -1, status, held, triggers;
+-        float cx, cy, radius, unit, axisX, axisY;
+-        TouchControls() { super(GameActivity.this); setFocusable(false); for(int i=0;i<buttons.length;i++)buttons[i]=new android.graphics.RectF(); }
++        float cx, cy, radius, unit, axisX, axisY, topHeight, topGap, topWidth;
++
++        TouchControls() {
++            super(GameActivity.this); setFocusable(false);
++            for (int i = 0; i < buttons.length; i++) buttons[i] = new android.graphics.RectF();
++            for (int i = 0; i < topButtons.length; i++) topButtons[i] = new android.graphics.RectF();
++            for (int i = 0; i < editButtons.length; i++) editButtons[i] = new android.graphics.RectF();
++            padVisible = prefs().getBoolean("padVisible", true);
++        }
++        android.content.SharedPreferences prefs() {
++            return GameActivity.this.getSharedPreferences("pe_touch", android.content.Context.MODE_PRIVATE);
++        }
+         void clear() {
+-            fingers.clear(); settingsFingers.clear(); stick=-1; held=triggers=0; axisX=axisY=0;
+-            nativeTouchState(0,0,0,0); invalidate();
++            fingers.clear(); topFingers.clear(); editFingers.clear();
++            dragIndex = dragFinger = -1;
++            stick = -1; held = triggers = 0; axisX = axisY = 0;
++            nativeTouchState(0, 0, 0, 0); invalidate();
+         }
+         @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); post(this); }
+         @Override protected void onDetachedFromWindow() { removeCallbacks(this); clear(); super.onDetachedFromWindow(); }
+         @Override public void run() {
+-            int next=nativeTouchStatus();
+-            if(next!=status){status=next;clear();}
+-            invalidate(); postDelayed(this,250);
++            int next = nativeTouchStatus();
++            if (next != status) { status = next; clear(); }
++            invalidate(); postDelayed(this, 250);
++        }
++        String orientationKey() {
++            return getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
++                ? "land" : "port";
++        }
++        void loadLayout() {
++            layoutKey = orientationKey();
++            hasCustom = false;
++            String saved = prefs().getString("layout_" + layoutKey, "");
++            if (saved != null && !saved.isEmpty()) {
++                String[] parts = saved.split(",");
++                if (parts.length == 22) {
++                    try {
++                        for (int i = 0; i < 11; ++i) {
++                            float x = Float.parseFloat(parts[i * 2]), y = Float.parseFloat(parts[i * 2 + 1]);
++                            if (x >= 0f && x <= 1f && y >= 0f && y <= 1f) { nx[i] = x; ny[i] = y; }
++                        }
++                        hasCustom = true;
++                    } catch (NumberFormatException ignored) { hasCustom = false; }
++                }
++            }
++            padScale = prefs().getFloat("scale_" + layoutKey, 1f);
++            if (padScale < .5f || padScale > 2f) padScale = 1f;
++        }
++        void saveLayout() {
++            StringBuilder csv = new StringBuilder();
++            for (int i = 0; i < 11; ++i) {
++                if (i > 0) csv.append(',');
++                csv.append(nx[i]).append(',').append(ny[i]);
++            }
++            prefs().edit().putString("layout_" + layoutKey, csv.toString())
++                .putFloat("scale_" + layoutKey, padScale).apply();
++        }
++        void resetLayout() {
++            hasCustom = false; padScale = 1f;
++            prefs().edit().remove("layout_" + layoutKey).remove("scale_" + layoutKey).apply();
++            layoutKey = ""; /* defaults are recomputed by layoutControls */
++            invalidate();
+         }
+         void layoutControls() {
+-            float density=getResources().getDisplayMetrics().density;
+-            unit=Math.max(40*density,Math.min(64*density,Math.min(getWidth(),getHeight())*.16f));
+-            float safeLeft=0,safeTop=0,safeRight=0,safeBottom=0;
+-            android.view.WindowInsets insets=getRootWindowInsets();
+-            if(insets!=null){
+-                safeLeft=insets.getSystemWindowInsetLeft();safeTop=insets.getSystemWindowInsetTop();
+-                safeRight=insets.getSystemWindowInsetRight();safeBottom=insets.getSystemWindowInsetBottom();
+-                if(android.os.Build.VERSION.SDK_INT>=28 && insets.getDisplayCutout()!=null){
+-                    android.view.DisplayCutout cutout=insets.getDisplayCutout();
+-                    safeLeft=Math.max(safeLeft,cutout.getSafeInsetLeft());
+-                    safeTop=Math.max(safeTop,cutout.getSafeInsetTop());
+-                    safeRight=Math.max(safeRight,cutout.getSafeInsetRight());
+-                    safeBottom=Math.max(safeBottom,cutout.getSafeInsetBottom());
++            float w = getWidth(), h = getHeight();
++            if (w <= 0 || h <= 0) return;
++            float density = getResources().getDisplayMetrics().density;
++            unit = Math.max(40 * density, Math.min(64 * density, Math.min(w, h) * .16f));
++            float safeLeft = 0, safeTop = 0, safeRight = 0, safeBottom = 0;
++            android.view.WindowInsets insets = getRootWindowInsets();
++            if (insets != null) {
++                safeLeft = insets.getSystemWindowInsetLeft(); safeTop = insets.getSystemWindowInsetTop();
++                safeRight = insets.getSystemWindowInsetRight(); safeBottom = insets.getSystemWindowInsetBottom();
++                if (android.os.Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
++                    android.view.DisplayCutout cutout = insets.getDisplayCutout();
++                    safeLeft = Math.max(safeLeft, cutout.getSafeInsetLeft());
++                    safeTop = Math.max(safeTop, cutout.getSafeInsetTop());
++                    safeRight = Math.max(safeRight, cutout.getSafeInsetRight());
++                    safeBottom = Math.max(safeBottom, cutout.getSafeInsetBottom());
+                 }
+             }
+-            float left=safeLeft+unit*.2f,right=getWidth()-safeRight-unit*.2f;
+-            float top=safeTop+unit*.2f,bottom=getHeight()-safeBottom-unit*.2f;
+-            radius=unit;cx=left+radius;cy=bottom-radius;
+-            float fx=right-unit,fy=bottom-unit,r=unit*.42f,step=unit*.7f;
+-            float[] xs={fx,fx+step,fx,fx-step},ys={fy-step,fy,fy+step,fy};
+-            for(int i=0;i<4;i++)buttons[i].set(xs[i]-r,ys[i]-r,xs[i]+r,ys[i]+r);
+-            buttons[4].set(left,top,left+unit*1.15f,top+unit*.65f);
+-            buttons[5].set(left+unit*1.3f,top,left+unit*2.45f,top+unit*.65f);
+-            buttons[6].set(right-unit*2.45f,top,right-unit*1.3f,top+unit*.65f);
+-            buttons[7].set(right-unit*1.15f,top,right,top+unit*.65f);
+-            buttons[8].set(left,top+unit*1.8f,left+unit*1.6f,top+unit*2.45f);
+-            buttons[9].set(right-unit*1.6f,top+unit*.9f,right,top+unit*1.55f);
+-            settings.set(left,top+unit*.9f,left+unit*1.6f,top+unit*1.55f);
+-        }
+-        boolean stickArea(float x,float y){float dx=x-cx,dy=y-cy;return dx*dx+dy*dy<radius*radius*1.25f;}
+-        boolean controlArea(float x,float y){
+-            if(status==0)return false;
+-            if(settings.contains(x,y))return true;
+-            if(status!=1)return false;
+-            if(stickArea(x,y))return true;
+-            for(android.graphics.RectF b:buttons)if(b.contains(x,y))return true;
++            float left = safeLeft + unit * .2f, right = w - safeRight - unit * .2f;
++            float top = safeTop + unit * .2f, bottom = h - safeBottom - unit * .2f;
++
++            /* Default centres (same layout as before), in fractions so a dragged layout can be
++             * remembered per orientation. */
++            float fx = right - unit, fy = bottom - unit, step = unit * .7f;
++            float[] dx = {fx, fx + step, fx, fx - step};
++            float[] dy = {fy - step, fy, fy + step, fy};
++            float[] px = new float[11], py = new float[11];
++            for (int i = 0; i < 4; ++i) { px[i] = dx[i]; py[i] = dy[i]; }
++            px[4] = left + unit * .575f;  py[4] = top + unit * .325f;
++            px[5] = left + unit * 1.875f; py[5] = top + unit * .325f;
++            px[6] = right - unit * 1.875f; py[6] = top + unit * .325f;
++            px[7] = right - unit * .575f; py[7] = top + unit * .325f;
++            px[8] = left + unit * .8f;    py[8] = top + unit * 2.125f;
++            px[9] = right - unit * .8f;   py[9] = top + unit * 1.225f;
++            px[10] = left + unit;         py[10] = bottom - unit;
++
++            if (!orientationKey().equals(layoutKey)) loadLayout();
++            if (!hasCustom) for (int i = 0; i < 11; ++i) { nx[i] = px[i] / w; ny[i] = py[i] / h; }
++
++            float s = padScale;
++            float[] ex = new float[11], ey = new float[11];
++            for (int i = 0; i < 11; ++i) { ex[i] = nx[i] * w; ey[i] = ny[i] * h; }
++            for (int i = 0; i < 4; ++i) {
++                float half = unit * .42f * s;
++                buttons[i].set(ex[i] - half, ey[i] - half, ex[i] + half, ey[i] + half);
++            }
++            for (int i = 4; i < 8; ++i) {
++                float hw = unit * .575f * s, hh = unit * .325f * s;
++                buttons[i].set(ex[i] - hw, ey[i] - hh, ex[i] + hw, ey[i] + hh);
++            }
++            for (int i = 8; i < 10; ++i) {
++                float hw = unit * .8f * s, hh = unit * .325f * s;
++                buttons[i].set(ex[i] - hw, ey[i] - hh, ex[i] + hw, ey[i] + hh);
++            }
++            cx = ex[10]; cy = ey[10]; radius = unit * s;
++
++            /* Top strip of system buttons, centred at the very top of the picture. */
++            topHeight = Math.max(24 * density, Math.min(34 * density, unit * .5f));
++            topGap = 6 * density;
++            topWidth = topHeight * 1.9f;
++            float total = 5 * topWidth + 4 * topGap;
++            float avail = w - safeLeft - safeRight - 8 * density;
++            if (total > avail) { topWidth = Math.max(18 * density, (avail - 4 * topGap) / 5f); total = 5 * topWidth + 4 * topGap; }
++            float x0 = safeLeft + (w - safeLeft - safeRight - total) / 2f;
++            float y0 = safeTop + 2 * density;
++            for (int i = 0; i < 5; ++i) {
++                float x = x0 + i * (topWidth + topGap);
++                topButtons[i].set(x, y0, x + topWidth, y0 + topHeight);
++            }
++            float y1 = y0 + topHeight + topGap;
++            for (int i = 0; i < 4; ++i) {
++                float x = x0 + i * (topWidth + topGap);
++                editButtons[i].set(x, y1, x + topWidth, y1 + topHeight);
++            }
++        }
++        boolean stickArea(float x, float y) {
++            float dx = x - cx, dy = y - cy;
++            return dx * dx + dy * dy < radius * radius * 1.25f;
++        }
++        int topHit(float x, float y) {
++            if (status == 0) return -1;
++            for (int i = 0; i < topButtons.length; ++i) if (topButtons[i].contains(x, y)) return i;
++            return -1;
++        }
++        int editHit(float x, float y) {
++            if (!editMode) return -1;
++            for (int i = 0; i < editButtons.length; ++i) if (editButtons[i].contains(x, y)) return i;
++            return -1;
++        }
++        int elementHit(float x, float y) {
++            for (int i = 0; i < buttons.length; ++i) if (buttons[i].contains(x, y)) return i;
++            if (stickArea(x, y)) return 10;
++            return -1;
++        }
++        boolean controlArea(float x, float y) {
++            if (status == 0) return false;
++            if (topHit(x, y) >= 0) return true;
++            if (editMode) return true;
++            if (status != 1 || !padVisible) return false;
++            if (stickArea(x, y)) return true;
++            for (android.graphics.RectF b : buttons) if (b.contains(x, y)) return true;
+             return false;
+         }
+         void publish() {
+-            held=triggers=0;axisX=axisY=0;
+-            for(int n=0;n<fingers.size();n++){
+-                int id=fingers.keyAt(n);android.graphics.PointF point=fingers.valueAt(n);
+-                if(id==stick){
+-                    axisX=(point.x-cx)/radius;axisY=(point.y-cy)/radius;
+-                    float length=(float)Math.hypot(axisX,axisY);
+-                    if(length>1){axisX/=length;axisY/=length;}
+-                } else for(int i=0;i<buttons.length;i++)if(buttons[i].contains(point.x,point.y)){
+-                    if(bits[i]>=0)held|=1<<bits[i];else triggers|=1<<(-bits[i]-1);
++            held = triggers = 0; axisX = axisY = 0;
++            for (int n = 0; n < fingers.size(); n++) {
++                int id = fingers.keyAt(n); android.graphics.PointF point = fingers.valueAt(n);
++                if (id == stick) {
++                    axisX = (point.x - cx) / radius; axisY = (point.y - cy) / radius;
++                    float length = (float) Math.hypot(axisX, axisY);
++                    if (length > 1) { axisX /= length; axisY /= length; }
++                } else for (int i = 0; i < buttons.length; i++) if (buttons[i].contains(point.x, point.y)) {
++                    if (bits[i] >= 0) held |= 1 << bits[i]; else triggers |= 1 << (-bits[i] - 1);
+                 }
+             }
+-            if(status!=1){held=triggers=0;axisX=axisY=0;}
+-            nativeTouchState(held,Math.round(axisX*32767),Math.round(axisY*32767),triggers);invalidate();
+-        }
+-        @Override public boolean onTouchEvent(android.view.MotionEvent event){
+-            layoutControls();int action=event.getActionMasked(),at=event.getActionIndex();
+-            if(action==android.view.MotionEvent.ACTION_CANCEL){clear();return true;}
+-            if(action==android.view.MotionEvent.ACTION_DOWN && !controlArea(event.getX(),event.getY()))return false;
+-            if(action==android.view.MotionEvent.ACTION_DOWN || action==android.view.MotionEvent.ACTION_POINTER_DOWN){
+-                int id=event.getPointerId(at);float x=event.getX(at),y=event.getY(at);
+-                if(controlArea(x,y)){fingers.put(id,new android.graphics.PointF(x,y));if(settings.contains(x,y))settingsFingers.add(id);if(status==1 && stick<0 && stickArea(x,y))stick=id;}
++            if (status != 1 || !padVisible) { held = triggers = 0; axisX = axisY = 0; }
++            nativeTouchState(held, Math.round(axisX * 32767), Math.round(axisY * 32767), triggers); invalidate();
++        }
++        void tapKey(int keyCode) {
++            SDLActivity.onNativeKeyDown(keyCode);
++            SDLActivity.onNativeKeyUp(keyCode);
++        }
++        void toggleOrientation() {
++            boolean portrait = getResources().getConfiguration().orientation
++                == android.content.res.Configuration.ORIENTATION_PORTRAIT;
++            setRequestedOrientation(portrait
++                ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
++                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
++            prefs().edit().putBoolean("portrait", !portrait).apply();
++            clear();
++        }
++        void runTop(int i) {
++            switch (i) {
++                case 0: tapKey(android.view.KeyEvent.KEYCODE_ESCAPE); break;
++                case 1: tapKey(android.view.KeyEvent.KEYCODE_F1); break;
++                case 2: toggleOrientation(); break;
++                case 3:
++                    padVisible = !padVisible;
++                    prefs().edit().putBoolean("padVisible", padVisible).apply();
++                    clear();
++                    break;
++                case 4:
++                    editMode = !editMode;
++                    if (editMode) clear();
++                    invalidate();
++                    break;
++            }
++        }
++        void runEdit(int i) {
++            switch (i) {
++                case 0: padScale = Math.max(.5f, padScale - .1f); saveLayout(); invalidate(); break;
++                case 1: padScale = Math.min(2f, padScale + .1f); saveLayout(); invalidate(); break;
++                case 2: resetLayout(); invalidate(); break;
++                case 3: editMode = false; saveLayout(); invalidate(); break;
+             }
+-            for(int i=0;i<event.getPointerCount();i++){
+-                android.graphics.PointF p=fingers.get(event.getPointerId(i));
+-                if(p!=null){p.x=event.getX(i);p.y=event.getY(i);}
++        }
++        @Override public boolean onTouchEvent(android.view.MotionEvent event) {
++            layoutControls();
++            int action = event.getActionMasked(), at = event.getActionIndex();
++            if (action == android.view.MotionEvent.ACTION_CANCEL) { clear(); return true; }
++            if (action == android.view.MotionEvent.ACTION_DOWN && !controlArea(event.getX(), event.getY())) return false;
++            if (action == android.view.MotionEvent.ACTION_DOWN || action == android.view.MotionEvent.ACTION_POINTER_DOWN) {
++                int id = event.getPointerId(at);
++                float x = event.getX(at), y = event.getY(at);
++                int ti = topHit(x, y);
++                if (ti >= 0) {
++                    topFingers.put(id, ti);
++                } else if (editMode) {
++                    int ei = editHit(x, y);
++                    if (ei >= 0) editFingers.put(id, ei);
++                    else {
++                        int el = elementHit(x, y);
++                        if (el >= 0) {
++                            dragFinger = id; dragIndex = el;
++                            dragDx = x - nx[el] * getWidth(); dragDy = y - ny[el] * getHeight();
++                        }
++                    }
++                } else if (status == 1 && padVisible) {
++                    fingers.put(id, new android.graphics.PointF(x, y));
++                    if (stick < 0 && stickArea(x, y)) stick = id;
++                }
+             }
+-            if(action==android.view.MotionEvent.ACTION_UP || action==android.view.MotionEvent.ACTION_POINTER_UP){
+-                int id=event.getPointerId(at);android.graphics.PointF p=fingers.get(id);
+-                if(settingsFingers.remove(id) && p!=null && settings.contains(p.x,p.y)){
+-                    SDLActivity.onNativeKeyDown(android.view.KeyEvent.KEYCODE_ESCAPE);
+-                    SDLActivity.onNativeKeyUp(android.view.KeyEvent.KEYCODE_ESCAPE);
++            if (action == android.view.MotionEvent.ACTION_MOVE) {
++                if (dragFinger >= 0) {
++                    int p = event.findPointerIndex(dragFinger);
++                    if (p >= 0) {
++                        nx[dragIndex] = Math.max(.04f, Math.min(.96f, (event.getX(p) - dragDx) / getWidth()));
++                        ny[dragIndex] = Math.max(.05f, Math.min(.95f, (event.getY(p) - dragDy) / getHeight()));
++                        hasCustom = true;
++                        invalidate();
++                    }
++                }
++                for (int i = 0; i < event.getPointerCount(); i++) {
++                    android.graphics.PointF f = fingers.get(event.getPointerId(i));
++                    if (f != null) { f.x = event.getX(i); f.y = event.getY(i); }
+                 }
+-                fingers.remove(id);if(id==stick)stick=-1;
+             }
+-            publish();return true;
++            if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_POINTER_UP) {
++                int id = event.getPointerId(at);
++                float ux = event.getX(at), uy = event.getY(at);
++                Integer ti = topFingers.get(id);
++                if (ti != null) {
++                    topFingers.remove(id);
++                    if (topHit(ux, uy) == ti) runTop(ti);
++                }
++                Integer ei = editFingers.get(id);
++                if (ei != null) {
++                    editFingers.remove(id);
++                    if (editHit(ux, uy) == ei) runEdit(ei);
++                }
++                if (dragFinger == id) {
++                    if (dragIndex >= 0) saveLayout();
++                    dragFinger = -1; dragIndex = -1;
++                }
++                fingers.remove(id);
++                if (id == stick) stick = -1;
++            }
++            publish();
++            return true;
+         }
+-        void button(android.graphics.Canvas canvas,android.graphics.RectF box,String label,boolean active){
+-            paint.setColor(active?0xB0608090:0x50303038);canvas.drawRoundRect(box,unit*.16f,unit*.16f,paint);
+-            paint.setColor(0xC0FFFFFF);paint.setTextAlign(android.graphics.Paint.Align.CENTER);paint.setTextSize(unit*.25f);
+-            canvas.drawText(label,box.centerX(),box.centerY()-(paint.ascent()+paint.descent())/2,paint);
++        void button(android.graphics.Canvas canvas, android.graphics.RectF box, String label, boolean active) {
++            paint.setColor(active ? 0xB0608090 : 0x50303038);
++            canvas.drawRoundRect(box, unit * .16f, unit * .16f, paint);
++            paint.setColor(0xC0FFFFFF);
++            paint.setTextAlign(android.graphics.Paint.Align.CENTER);
++            paint.setTextSize(unit * .25f);
++            canvas.drawText(label, box.centerX(), box.centerY() - (paint.ascent() + paint.descent()) / 2, paint);
+         }
+-        @Override protected void onDraw(android.graphics.Canvas canvas){
+-            layoutControls();if(status==0)return;
+-            button(canvas,settings,"Settings",false);
+-            if(status!=1)return;
+-            paint.setColor(0x40303038);canvas.drawCircle(cx,cy,radius,paint);
+-            paint.setColor(0x90708090);canvas.drawCircle(cx+axisX*radius*.7f,cy+axisY*radius*.7f,radius*.34f,paint);
+-            for(int i=0;i<buttons.length;i++)button(canvas,buttons[i],labels[i],bits[i]>=0?(held&(1<<bits[i]))!=0:(triggers&(1<<(-bits[i]-1)))!=0);
++        void topButton(android.graphics.Canvas canvas, android.graphics.RectF box, String label, boolean active) {
++            paint.setColor(active ? 0xC0507090 : 0x70282830);
++            canvas.drawRoundRect(box, box.height() * .3f, box.height() * .3f, paint);
++            paint.setColor(0xD0FFFFFF);
++            paint.setTextAlign(android.graphics.Paint.Align.CENTER);
++            paint.setTextSize(box.height() * .48f);
++            canvas.drawText(label, box.centerX(), box.centerY() - (paint.ascent() + paint.descent()) / 2, paint);
++        }
++        @Override protected void onDraw(android.graphics.Canvas canvas) {
++            layoutControls();
++            if (status == 0) return;
++            for (int i = 0; i < topButtons.length; ++i) {
++                boolean active = (i == 3 && !padVisible) || (i == 4 && editMode);
++                topButton(canvas, topButtons[i], topLabels[i], active);
++            }
++            if (editMode) {
++                for (int i = 0; i < editButtons.length; ++i) topButton(canvas, editButtons[i], editLabels[i], false);
++            }
++            if (!((status == 1 && padVisible) || editMode)) return;
++            paint.setColor(0x40303038); canvas.drawCircle(cx, cy, radius, paint);
++            paint.setColor(0x90708090); canvas.drawCircle(cx + axisX * radius * .7f, cy + axisY * radius * .7f, radius * .34f, paint);
++            for (int i = 0; i < buttons.length; i++)
++                button(canvas, buttons[i], labels[i],
++                    bits[i] >= 0 ? (held & (1 << bits[i])) != 0 : (triggers & (1 << (-bits[i] - 1))) != 0);
++            if (editMode) {
++                paint.setStyle(android.graphics.Paint.Style.STROKE);
++                paint.setStrokeWidth(2 * getResources().getDisplayMetrics().density);
++                paint.setColor(dragIndex >= 0 ? 0xFF6CC8FF : 0x80FFD24D);
++                for (int i = 0; i < buttons.length; ++i) canvas.drawRoundRect(buttons[i], radius, radius, paint);
++                canvas.drawCircle(cx, cy, radius, paint);
++                paint.setStyle(android.graphics.Paint.Style.FILL);
++            }
+         }
+     }
+     @Override protected void onPause(){if(touchControls!=null)touchControls.clear();super.onPause();}
+@@ -157,12 +392,30 @@ public class GameActivity extends SDLActivity {
+         super.onActivityResult(request, result, data);
+         if (request != SELECT_DISC) return;
+         String disc = result == RESULT_OK && data != null ? data.getStringExtra("disc") : null;
+-        File image = disc != null && new File(disc).getName().equals(disc)
+-            ? new File(new File(getFilesDir(), "discs"), disc) : null;
+-        selectedDisc = image != null && image.isFile() ? image.getAbsolutePath() : "";
++        selectedDisc = "";
++        if (disc != null && new File(disc).getName().equals(disc)) {
++            File image = new File(new File(getFilesDir(), "discs"), disc);
++            if (image.isFile()) selectedDisc = image.getAbsolutePath();
++            else if (bundledAsset(disc)) selectedDisc = "assets:discs/" + disc;
++        }
++    }
++    /** True when the named image is stored inside the APK's assets/discs as a readable descriptor. */
++    private boolean bundledAsset(String name) {
++        if (!isImageName(name)) return false;
++        try (android.content.res.AssetFileDescriptor fd = getAssets().openFd("discs/" + name)) {
++            return fd.getLength() > 0;
++        } catch (java.io.IOException missing) {
++            return false;
++        }
++    }
++    private static boolean isImageName(String name) {
++        String lower = name.toLowerCase(java.util.Locale.ROOT);
++        return lower.endsWith(".cue") || lower.endsWith(".chd");
+     }
+     @Override protected void onCreate(android.os.Bundle state) {
+         super.onCreate(state);
++        if (getSharedPreferences("pe_touch", MODE_PRIVATE).getBoolean("portrait", false))
++            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+         if(mLayout!=null){
+             touchControls=new TouchControls();
+             mLayout.addView(touchControls,new android.view.ViewGroup.LayoutParams(
+@@ -193,6 +446,8 @@ public class GameActivity extends SDLActivity {
+             android.os.Process.killProcess(android.os.Process.myPid());
+     }
+     @Override protected String[] getLibraries() { return new String[] { "main" }; }
++    /** SDL would force its own orientation on start/resume; the on-screen 横竖 button owns it. */
++    @Override public void setOrientationBis(int w, int h, boolean resizable, String hint) { }
+     private void configureControllerDevices() {
+         // SDL treats Android DPAD keyboards as joysticks. Keep them in its
+         // keyboard path without reserving controller port 1 ahead of touch.
+@@ -251,18 +506,34 @@ public class GameActivity extends SDLActivity {
+         }
+         if (arguments != null) return arguments;
+         String disc = getIntent().getStringExtra("disc");
+-        File directory = new File(getFilesDir(), "discs");
+         if (disc == null || !new File(disc).getName().equals(disc)) return new String[0];
++        File directory = new File(getFilesDir(), "discs");
+         File selected = new File(directory, disc);
+-        if (!selected.isFile()) return new String[0];
++        String selectedPath = null;
++        if (selected.isFile()) selectedPath = selected.getAbsolutePath();
++        else if (bundledAsset(disc)) selectedPath = "assets:discs/" + disc;
++        if (selectedPath == null) return new String[0];
+         ArrayList<String> options = new ArrayList<>();
+         options.add("--disc");
+-        options.add(selected.getAbsolutePath());
+-        File[] others = directory.listFiles(f -> f.isFile() && f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".cue") && !f.equals(selected));
++        options.add(selectedPath);
++        // The other disc: an app-private import first, then the copy bundled in the APK.
++        String other = null;
++        File[] others = directory.listFiles(f -> f.isFile() && isImageName(f.getName()) && !f.getName().equals(disc));
+         if (others != null && others.length != 0) {
+             Arrays.sort(others);
++            other = others[0].getAbsolutePath();
++        } else {
++            java.util.TreeSet<String> bundled = new java.util.TreeSet<>();
++            try {
++                String[] names = getAssets().list("discs");
++                if (names != null) for (String name : names)
++                    if (isImageName(name) && !name.equals(disc)) bundled.add(name);
++            } catch (java.io.IOException ignored) { }
++            if (!bundled.isEmpty()) other = "assets:discs/" + bundled.first();
++        }
++        if (other != null) {
+             options.add("--disc2");
+-            options.add(others[0].getAbsolutePath());
++            options.add(other);
+         }
+         return options.toArray(new String[0]);
+     }
+diff --git a/android/app/src/main/java/com/khasinski/parasiteeve/LauncherActivity.java b/android/app/src/main/java/com/khasinski/parasiteeve/LauncherActivity.java
+index 55940eef2..5a0c4eecf 100644
+--- a/android/app/src/main/java/com/khasinski/parasiteeve/LauncherActivity.java
++++ b/android/app/src/main/java/com/khasinski/parasiteeve/LauncherActivity.java
+@@ -42,8 +42,13 @@ public class LauncherActivity extends Activity {
+     private static final AtomicBoolean reporting = new AtomicBoolean();
+     private static volatile String reportResult;
+     private static WeakReference<LauncherActivity> current = new WeakReference<>(null);
+-    private static volatile String importStatus = "Importing images… Keep the app open.";
++    private static volatile String importStatus = "正在导入镜像… 请保持应用打开。";
+     private static volatile String importError;
++    /* Bundled disc images: staged once out of the APK, then the game starts by itself. */
++    private static final AtomicBoolean preparing = new AtomicBoolean();
++    private static volatile String prepareStatus = "正在准备游戏镜像…";
++    private static volatile String prepareError;
++    private boolean autoEnter;
+ 
+     @Override protected void onResume() {
+         super.onResume();
+@@ -55,16 +60,16 @@ public class LauncherActivity extends Activity {
+         if (reporting.get() || reportResult == null) return;
+         String message = reportResult;
+         reportResult = null;
+-        new AlertDialog.Builder(this).setTitle(exportingSaves ? "Export saves" : "Diagnostic report")
+-            .setMessage(message).setPositiveButton("OK", null).show();
++        new AlertDialog.Builder(this).setTitle(exportingSaves ? "导出存档" : "诊断报告")
++            .setMessage(message).setPositiveButton("确定", null).show();
+     }
+ 
+     private void showImportError() {
+         if (importing.get() || importError == null) return;
+         String message = importError;
+         importError = null;
+-        new AlertDialog.Builder(this).setTitle("Import failed")
+-            .setMessage(message).setPositiveButton("OK", null).show();
++        new AlertDialog.Builder(this).setTitle("导入失败")
++            .setMessage(message).setPositiveButton("确定", null).show();
+     }
+ 
+     private void notifyImport(String error) {
+@@ -89,7 +94,7 @@ public class LauncherActivity extends Activity {
+         int padding = (int)(24 * getResources().getDisplayMetrics().density);
+         layout.setPadding(padding, padding, padding, padding);
+         TextView title = new TextView(this);
+-        title.setText("Parasite Eve");
++        title.setText("寄生前夜");
+         title.setTextSize(28);
+         layout.addView(title);
+         status = new TextView(this);
+@@ -98,7 +103,7 @@ public class LauncherActivity extends Activity {
+         progress.setVisibility(android.view.View.GONE);
+         layout.addView(progress);
+         importButton = new Button(this);
+-        importButton.setText("Import disc images");
++        importButton.setText("导入光盘镜像");
+         importButton.setOnClickListener(v -> {
+             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+@@ -106,12 +111,12 @@ public class LauncherActivity extends Activity {
+         });
+         layout.addView(importButton);
+         playButton = new Button(this);
+-        playButton.setText(requiredDisc == 0 ? "Play" : "Choose image");
++        playButton.setText(requiredDisc == 0 ? "开始游戏" : "选择镜像");
+         playButton.setOnClickListener(v -> chooseDisc());
+         layout.addView(playButton);
+         if (requiredDisc == 0) {
+             reportButton = new Button(this);
+-            reportButton.setText("Export diagnostic report");
++            reportButton.setText("导出诊断报告");
+             reportButton.setOnClickListener(v -> {
+                 Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                 intent.addCategory(Intent.CATEGORY_OPENABLE);
+@@ -122,7 +127,7 @@ public class LauncherActivity extends Activity {
+             });
+             layout.addView(reportButton);
+             savesButton = new Button(this);
+-            savesButton.setText("Export saves");
++            savesButton.setText("导出存档");
+             savesButton.setOnClickListener(v -> {
+                 Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                 intent.addCategory(Intent.CATEGORY_OPENABLE);
+@@ -133,7 +138,7 @@ public class LauncherActivity extends Activity {
+             });
+             layout.addView(savesButton);
+             importSavesButton = new Button(this);
+-            importSavesButton.setText("Import saves");
++            importSavesButton.setText("导入存档");
+             importSavesButton.setOnClickListener(v -> {
+                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                 intent.addCategory(Intent.CATEGORY_OPENABLE);
+@@ -143,23 +148,165 @@ public class LauncherActivity extends Activity {
+             });
+             layout.addView(importSavesButton);
+         }
++        android.widget.TextView signature = new android.widget.TextView(this);
++        signature.setText("哔哩哔哩：metalmouse汉化/移植\n免费分享/请勿商用");
++        signature.setTextSize(13);
++        signature.setGravity(android.view.Gravity.CENTER);
++        LinearLayout.LayoutParams signParams = new LinearLayout.LayoutParams(
++            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
++        signParams.topMargin = padding;
++        layout.addView(signature, signParams);
+         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+         scroll.setFillViewport(true);
+         scroll.addView(layout);
+         setContentView(scroll);
++        autoEnter = state == null;
++        if (autoEnter) {
++            // Stored discs are read straight from the APK (no copy); only copy out when they are not.
++            if (bundledAssetsReadable()) autoChoose();
++            else stageBundledDiscs();
++        }
+         refresh();
+     }
+ 
+-    private File[] cues() {
+-        File[] files = new File(getFilesDir(), "discs").listFiles(
+-            f -> f.isFile() && f.getName().toLowerCase(Locale.ROOT).endsWith(".cue"));
+-        if (files == null) return new File[0];
+-        Arrays.sort(files);
+-        return files;
++    /** Names of available disc images: the APK's bundled discs plus any app-private import
++     *  (or copy-out fallback), sorted so disc 1 comes first. */
++    private String[] discImageNames() {
++        java.util.TreeSet<String> names = new java.util.TreeSet<>();
++        try {
++            String[] bundled = getAssets().list("discs");
++            if (bundled != null) for (String name : bundled) if (isImageName(name)) names.add(name);
++        } catch (java.io.IOException ignored) { }
++        File[] files = new File(getFilesDir(), "discs").listFiles();
++        if (files != null) for (File file : files)
++            if (file.isFile() && isImageName(file.getName())) names.add(file.getName());
++        return names.toArray(new String[0]);
++    }
++
++    /** True when every bundled image is stored uncompressed in the APK, so the native layer
++     *  can read it straight through the asset descriptor instead of a copy-out. */
++    private boolean bundledAssetsReadable() {
++        try {
++            String[] bundled = getAssets().list("discs");
++            if (bundled == null) return false;
++            boolean any = false;
++            for (String name : bundled) {
++                if (!isImageName(name)) continue;
++                any = true;
++                try (android.content.res.AssetFileDescriptor fd = getAssets().openFd("discs/" + name)) {
++                    if (fd.getLength() <= 0) return false;
++                }
++            }
++            return any;
++        } catch (Exception unreadable) {
++            return false;
++        }
++    }
++
++    /** Shows a bundled-image failure until the dialog is dismissed. */
++    private void showPrepareError() {
++        if (prepareError == null) return;
++        String message = prepareError;
++        prepareError = null;
++        new AlertDialog.Builder(this).setTitle("准备镜像失败").setMessage(message)
++            .setPositiveButton("确定", null).show();
++    }
++
++    private void notifyPrepare() {
++        runOnUiThread(() -> {
++            LauncherActivity activity = current.get();
++            if (activity != null && !activity.isFinishing() && status != null)
++                activity.status.setText(prepareStatus);
++        });
++    }
++
++    /** Starts the game with the bundled discs; never asks the player to pick one. */
++    private void autoChoose() {
++        String[] names = discImageNames();
++        if (names.length == 0) return;
++        if (requiredDisc > names.length) return; /* the requested disc is not available: stay here */
++        launch(requiredDisc != 0 ? names[requiredDisc - 1] : names[0]);
++    }
++
++    private static boolean isImageName(String name) {
++        String lower = name.toLowerCase(Locale.ROOT);
++        return lower.endsWith(".cue") || lower.endsWith(".chd");
++    }
++
++    /** Copies the disc images shipped in the APK into filesDir/discs on first launch.
++     * Already staged images of the right size are kept; a .part file is only renamed when
++     * complete, so an interrupted copy self-heals on the next launch. */
++    private void stageBundledDiscs() {
++        if (!preparing.compareAndSet(false, true)) return;
++        new Thread(() -> {
++            String error = null;
++            try {
++                String[] names = getAssets().list("discs");
++                if (names != null && names.length > 0) {
++                    File dir = new File(getFilesDir(), "discs");
++                    if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("无法创建光盘目录");
++                    ArrayList<String> todo = new ArrayList<>();
++                    long need = 0;
++                    for (String name : names) {
++                        if (!isImageName(name)) continue;
++                        long length = -1;
++                        try (android.content.res.AssetFileDescriptor fd = getAssets().openFd("discs/" + name)) {
++                            length = fd.getLength();
++                        } catch (java.io.IOException ignored) { }
++                        File target = new File(dir, name);
++                        if (target.isFile() && (length < 0 || target.length() == length)) continue;
++                        todo.add(name);
++                        if (length > 0) need += length;
++                    }
++                    if (!todo.isEmpty() && dir.getUsableSpace() < need + (64L << 20)) {
++                        throw new java.io.IOException("存储空间不足：准备内置游戏镜像还需约 "
++                            + ((need + (1L << 20) - 1) >> 20) + " MB，请清理空间后重新打开");
++                    }
++                    for (int i = 0; i < todo.size(); ++i) {
++                        String name = todo.get(i);
++                        File target = new File(dir, name);
++                        File part = new File(dir, name + ".part");
++                        long total = 1;
++                        try (android.content.res.AssetFileDescriptor fd = getAssets().openFd("discs/" + name)) {
++                            total = Math.max(1, fd.getLength());
++                        } catch (java.io.IOException ignored) { }
++                        try (InputStream in = getAssets().open("discs/" + name);
++                             FileOutputStream out = new FileOutputStream(part)) {
++                            byte[] buffer = new byte[1 << 20];
++                            long done = 0, mark = 0;
++                            int size;
++                            while ((size = in.read(buffer)) != -1) {
++                                out.write(buffer, 0, size);
++                                done += size;
++                                if (done - mark >= (8L << 20)) {
++                                    mark = done;
++                                    prepareStatus = "正在准备游戏镜像（" + (i + 1) + "/" + todo.size() + "）："
++                                        + name + " " + (done * 100 / total) + "%";
++                                    notifyPrepare();
++                                }
++                            }
++                            out.getFD().sync();
++                        }
++                        if (!part.renameTo(target)) throw new java.io.IOException("无法保存镜像：" + name);
++                    }
++                }
++            } catch (Exception failure) {
++                error = failure.getMessage() != null ? failure.getMessage() : "准备游戏镜像失败";
++            }
++            preparing.set(false);
++            final String message = error;
++            runOnUiThread(() -> {
++                LauncherActivity activity = current.get();
++                if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
++                if (message != null) { activity.prepareError = message; activity.refresh(); activity.showPrepareError(); return; }
++                if (activity.autoEnter) { activity.autoEnter = false; activity.autoChoose(); }
++                activity.refresh();
++            });
++        }, "bundled-discs").start();
+     }
+ 
+     private void refresh() {
+-        boolean busy = importing.get() || reporting.get();
++        boolean busy = importing.get() || reporting.get() || preparing.get();
+         importButton.setEnabled(!busy);
+         if (reportButton != null) reportButton.setEnabled(!busy);
+         if (savesButton != null) savesButton.setEnabled(!busy);
+@@ -167,35 +314,36 @@ public class LauncherActivity extends Activity {
+         progress.setVisibility(busy ? android.view.View.VISIBLE : android.view.View.GONE);
+         setRequestedOrientation(busy ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                                     : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+-        int count = cues().length;
++        int count = discImageNames().length;
+         playButton.setEnabled(!busy && count != 0);
+-        if (busy) { status.setText(reporting.get() ? (exportingSaves ? "Exporting saves…" : "Exporting diagnostic report…") : importStatus); return; }
++        if (busy) {
++            status.setText(preparing.get() ? prepareStatus
++                : reporting.get() ? (exportingSaves ? "正在导出存档…" : "正在导出诊断报告…")
++                : importStatus);
++            return;
++        }
+         status.setText(requiredDisc != 0
+-            ? "Parasite Eve (USA) Disc " + requiredDisc + " required. Import its CUE/BIN folder, then choose its CUE image. Your game is waiting."
++            ? "还需要《寄生前夜》第 " + requiredDisc + " 盘：请导入对应镜像后选择它，游戏正在等待。"
+             : count == 0
+-            ? "Select a folder containing your CUE and BIN files. You can import the other disc later. Touch controls and controllers are supported."
+-            : count + " CUE image(s) imported. Touch controls and controllers are supported.");
++            ? "选一个包含 CUE/BIN 或 CHD 的文件夹导入镜像。支持触屏与手柄。"
++            : "已就绪 " + count + " 个光盘镜像。支持触屏与手柄。");
+         playButton.setEnabled(count != 0);
+     }
+ 
+     private void chooseDisc() {
+-        File[] files = cues();
+-        if (files.length == 0) return;
+-        if (files.length == 1) { launch(files[0]); return; }
+-        String[] names = new String[files.length];
+-        for (int i = 0; i < files.length; ++i) names[i] = files[i].getName();
+-        new AlertDialog.Builder(this).setTitle(requiredDisc == 0 ? "Start with disc" : "Choose Disc " + requiredDisc)
+-            .setItems(names, (dialog, which) -> launch(files[which])).show();
++        /* Disc choice is automatic (disc 1, or the requested disc during a swap):
++         * the player never picks from a dialog. */
++        autoChoose();
+     }
+ 
+-    private void launch(File cue) {
++    private void launch(String name) {
+         if (requiredDisc != 0) {
+-            setResult(RESULT_OK, new Intent().putExtra("disc", cue.getName()));
++            setResult(RESULT_OK, new Intent().putExtra("disc", name));
+             finish();
+             return;
+         }
+         Intent intent = new Intent(this, GameActivity.class);
+-        intent.putExtra("disc", cue.getName());
++        intent.putExtra("disc", name);
+         startActivity(intent);
+     }
+ 
+@@ -203,7 +351,7 @@ public class LauncherActivity extends Activity {
+      * All 8192 bytes participate, with the four-byte CRC word treated as zero. */
+     private static void validateSave(byte[] bytes, String name) throws java.io.IOException {
+         if (bytes.length != 8192 || bytes[0] != 'S' || bytes[1] != 'C')
+-            throw new java.io.IOException("Not an 8192-byte Parasite Eve save: " + name);
++            throw new java.io.IOException("不是 8192 字节的《寄生前夜》存档：" + name);
+         int crc = 0xFFFF;
+         for (int i = 0; i < bytes.length; ++i) {
+             crc ^= (i >= 0x1C8C && i < 0x1C90 ? 0 : bytes[i] & 255) << 8;
+@@ -212,13 +360,13 @@ public class LauncherActivity extends Activity {
+         }
+         int stored = (bytes[0x1C8C] & 255) | ((bytes[0x1C8D] & 255) << 8);
+         if (stored != (~crc & 0xFFFF) || bytes[0x1C8E] != 0 || bytes[0x1C8F] != 0)
+-            throw new java.io.IOException("Save checksum is invalid: " + name);
++            throw new java.io.IOException("存档校验和不正确：" + name);
+     }
+ 
+     private void importSaves(Uri source) {
+         if (reporting.get() || !importing.compareAndSet(false, true)) { refresh(); return; }
+         importError = null;
+-        importStatus = "Importing saves… Keep the app open.";
++        importStatus = "正在导入存档… 请保持应用打开。";
+         refresh();
+         new Thread(() -> {
+             String error = null;
+@@ -233,18 +381,18 @@ public class LauncherActivity extends Activity {
+                 archive = File.createTempFile("pe-save-import-", ".tmp", getCacheDir());
+                 try (InputStream input = getContentResolver().openInputStream(source);
+                      OutputStream output = new FileOutputStream(archive)) {
+-                    if (input == null) throw new java.io.IOException("Cannot open the selected file.");
++                    if (input == null) throw new java.io.IOException("无法打开所选文件。");
+                     byte[] buffer = new byte[65536];
+                     int count, total = 0;
+                     while ((count = input.read(buffer)) != -1) {
+                         total += count;
+                         if (total > 8 * 1024 * 1024)
+-                            throw new java.io.IOException("Save archives must be smaller than 8 MiB.");
++                            throw new java.io.IOException("存档压缩包必须小于 8 MiB。");
+                         output.write(buffer, 0, count);
+                     }
+                 }
+                 java.util.LinkedHashMap<String, byte[]> saves = new java.util.LinkedHashMap<>();
+-                if (archive.length() == 8192 && name != null && name.matches("BASLUS-00662000000[01][A-O]")) {
++                if (archive.length() == 8192 && name != null && name.matches("(?:BASLUS-00662|BISLPS-01230)000000[01][A-O]")) {
+                     saves.put("bu00/" + name, java.nio.file.Files.readAllBytes(archive.toPath()));
+                 } else {
+                     try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(archive)) {
+@@ -252,39 +400,39 @@ public class LauncherActivity extends Activity {
+                         int count = 0;
+                         while (entries.hasMoreElements()) {
+                             ZipEntry entry = entries.nextElement();
+-                            if (++count > 64) throw new java.io.IOException("Too many archive entries.");
++                            if (++count > 64) throw new java.io.IOException("压缩包里的条目太多。");
+                             if (entry.isDirectory() && entry.getName().matches("bu[01]0/")) continue;
+                             String path = entry.getName();
+-                            if (!path.matches("bu[01]0/BASLUS-00662000000[01][A-O]") || entry.getSize() != 8192
++                            if (!path.matches("bu[01]0/(?:BASLUS-00662|BISLPS-01230)000000[01][A-O]") || entry.getSize() != 8192
+                                     || saves.containsKey(path))
+-                                throw new java.io.IOException("Invalid or duplicate save entry: " + path);
++                                throw new java.io.IOException("存档条目无效或重复：" + path);
+                             byte[] bytes = new byte[8192];
+                             try (InputStream input = zip.getInputStream(entry)) {
+                                 int read = 0, size;
+                                 while (read < bytes.length && (size = input.read(bytes, read, bytes.length - read)) != -1)
+                                     read += size;
+                                 if (read != bytes.length || input.read() != -1)
+-                                    throw new java.io.IOException("Incomplete save entry: " + path);
++                                    throw new java.io.IOException("存档条目不完整：" + path);
+                             }
+                             java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+                             crc.update(bytes);
+                             if (crc.getValue() != entry.getCrc())
+-                                throw new java.io.IOException("Archive checksum is invalid: " + path);
++                                throw new java.io.IOException("压缩包校验和不正确：" + path);
+                             saves.put(path, bytes);
+                         }
+                     }
+                 }
+-                if (saves.isEmpty()) throw new java.io.IOException("No saves found. Select a save ZIP or an original BASLUS-00662 save file.");
++                if (saves.isEmpty()) throw new java.io.IOException("未找到存档。请选择存档 ZIP，或原版 BASLUS-00662 / BISLPS-01230 存档文件。");
+                 File root = new File(getFilesDir(), "memory-cards");
+-                if (!root.isDirectory() && !root.mkdirs()) throw new java.io.IOException("Cannot create memory cards.");
++                if (!root.isDirectory() && !root.mkdirs()) throw new java.io.IOException("无法创建记忆卡目录。");
+                 root = root.getCanonicalFile();
+                 for (java.util.Map.Entry<String, byte[]> save : saves.entrySet()) {
+                     validateSave(save.getValue(), save.getKey());
+                     File target = new File(root, save.getKey());
+                     if (!target.getCanonicalFile().equals(target))
+-                        throw new java.io.IOException("Save path is a link: " + save.getKey());
++                        throw new java.io.IOException("存档路径是链接：" + save.getKey());
+                     if (target.exists())
+-                        throw new java.io.IOException("Save already exists: " + save.getKey() + ". Existing saves were kept.");
++                        throw new java.io.IOException("存档已存在：" + save.getKey() + "。已保留原有存档。");
+                     File temporary = File.createTempFile("pe-save-", ".tmp", root);
+                     staged.add(temporary); targets.add(target);
+                     try (FileOutputStream output = new FileOutputStream(temporary)) {
+@@ -297,7 +445,7 @@ public class LauncherActivity extends Activity {
+                 for (int i = 0; i < staged.size(); ++i) {
+                     File target = targets.get(i);
+                     if (!target.getParentFile().isDirectory() && !target.getParentFile().mkdirs())
+-                        throw new java.io.IOException("Cannot create card directory.");
++                        throw new java.io.IOException("无法创建记忆卡目录。");
+                     try (java.nio.channels.FileChannel output = java.nio.channels.FileChannel.open(target.toPath(),
+                             java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE)) {
+                         installed.add(target);
+@@ -307,7 +455,7 @@ public class LauncherActivity extends Activity {
+                         output.force(true);
+                     }
+                 }
+-                importStatus = saves.size() + " save(s) imported.";
++                importStatus = saves.size() + " 个存档已导入。";
+             } catch (Exception failure) {
+                 error = failure.getMessage() != null ? failure.getMessage() : failure.toString();
+                 for (File file : installed) file.delete();
+@@ -322,8 +470,8 @@ public class LauncherActivity extends Activity {
+             if (message == null) runOnUiThread(() -> {
+                 LauncherActivity activity = current.get();
+                 if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+-                new AlertDialog.Builder(activity).setTitle("Import saves").setMessage(success)
+-                    .setPositiveButton("OK", null).show();
++                new AlertDialog.Builder(activity).setTitle("导入存档").setMessage(success)
++                    .setPositiveButton("确定", null).show();
+             });
+         }, "pe-save-import").start();
+     }
+@@ -341,18 +489,18 @@ public class LauncherActivity extends Activity {
+                 for (String slot : new String[]{"bu00", "bu10"}) {
+                     File directory = new File(root, slot);
+                     if (!directory.getCanonicalFile().equals(directory))
+-                        throw new java.io.IOException("Memory card directory is a link.");
++                        throw new java.io.IOException("记忆卡目录是链接。");
+                     File[] saves = directory.listFiles(f -> f.isFile()
+-                        && f.getName().matches("BASLUS-00662000000[01][A-O]"));
++                        && f.getName().matches("(?:BASLUS-00662|BISLPS-01230)000000[01][A-O]"));
+                     if (saves == null) continue;
+                     Arrays.sort(saves);
+                     for (File save : saves) {
+                         if (save.length() != 8192 || !save.getCanonicalFile().equals(save))
+-                            throw new java.io.IOException("Invalid save: " + save.getName());
++                            throw new java.io.IOException("存档无效：" + save.getName());
+                         files.add(save);
+                     }
+                 }
+-                if (files.isEmpty()) throw new java.io.IOException("No saved games are available yet.");
++                if (files.isEmpty()) throw new java.io.IOException("还没有可导出的存档。");
+                 // Read every source before opening the document for writing. A
+                 // missing or short later save must not truncate a chosen backup.
+                 ArrayList<byte[]> snapshots = new ArrayList<>();
+@@ -363,12 +511,12 @@ public class LauncherActivity extends Activity {
+                         while (count < bytes.length && (size = input.read(bytes, count, bytes.length - count)) != -1)
+                             count += size;
+                         if (count != bytes.length || input.read() != -1)
+-                            throw new java.io.IOException("Save changed during export. Try again after closing the game.");
++                            throw new java.io.IOException("导出过程中存档发生变化，请在关闭游戏后重试。");
+                     }
+                     snapshots.add(bytes);
+                 }
+                 try (OutputStream stream = getContentResolver().openOutputStream(destination, "wt")) {
+-                    if (stream == null) throw new java.io.IOException("Cannot open the selected destination.");
++                    if (stream == null) throw new java.io.IOException("无法打开所选目标。");
+                     try (ZipOutputStream zip = new ZipOutputStream(stream)) {
+                         for (int i = 0; i < files.size(); ++i) {
+                             File save = files.get(i);
+@@ -378,8 +526,8 @@ public class LauncherActivity extends Activity {
+                         }
+                     }
+                 }
+-                result = "Saves exported. The ZIP contains the original save files from both memory cards. Keep it as a backup or extract it for the desktop port or save editor.";
+-            } catch (Exception error) { result = "Export failed: " + error.getMessage(); }
++                result = "存档已导出。ZIP 包含两张记忆卡中的原始存档文件，可作为备份，或解压给 PC 版 / 存档编辑器。";
++            } catch (Exception error) { result = "导出失败：" + error.getMessage(); }
+             reportResult = result;
+             reporting.set(false);
+             runOnUiThread(() -> {
+@@ -414,14 +562,14 @@ public class LauncherActivity extends Activity {
+                     });
+                     for (int i = 0; i < Math.min(5, crashes.length); ++i) files.add(crashes[i]);
+                 }
+-                if (files.isEmpty()) throw new java.io.IOException("No game logs are available yet. Start the game first.");
++                if (files.isEmpty()) throw new java.io.IOException("还没有游戏日志，请先启动一次游戏。");
+                 try (OutputStream stream = getContentResolver().openOutputStream(destination, "wt")) {
+-                    if (stream == null) throw new java.io.IOException("Cannot open the selected destination.");
++                    if (stream == null) throw new java.io.IOException("无法打开所选目标。");
+                     try (ZipOutputStream zip = new ZipOutputStream(stream)) {
+                         zip.putNextEntry(new ZipEntry("system.txt"));
+-                        String info = "Parasite Eve " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName
++                        String info = "寄生前夜 " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName
+                             + "\nAndroid API " + android.os.Build.VERSION.SDK_INT
+-                            + "\nDevice " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + "\n";
++                            + "\n设备：" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + "\n";
+                         zip.write(info.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                         zip.closeEntry();
+                         byte[] buffer = new byte[65536];
+@@ -434,7 +582,7 @@ public class LauncherActivity extends Activity {
+                                 while ((size = input.read(buffer)) != -1) {
+                                     total += size;
+                                     if (total > 64L * 1024 * 1024)
+-                                        throw new java.io.IOException("The logs exceed the 64 MiB report limit. The exported file is incomplete.");
++                                        throw new java.io.IOException("日志超过 64 MiB 的报告上限，导出的文件不完整。");
+                                     zip.write(buffer, 0, size);
+                                 }
+                             }
+@@ -442,9 +590,9 @@ public class LauncherActivity extends Activity {
+                         }
+                     }
+                 }
+-                result = "Report saved. It contains game logs and up to five recent crash reports. Disc images and saves are not included.";
++                result = "报告已保存，包含游戏日志与最近至多五份崩溃报告；不含光盘镜像和存档。";
+             } catch (Exception error) {
+-                result = "Export failed: " + error.getMessage();
++                result = "导出失败：" + error.getMessage();
+             }
+             reportResult = result;
+             reporting.set(false);
+@@ -480,35 +628,35 @@ public class LauncherActivity extends Activity {
+         // entire transaction, including staging cleanup and BIN/CUE publication.
+         if (reporting.get() || !importing.compareAndSet(false, true)) { refresh(); return; }
+         importError = null;
+-        importStatus = "Importing images… Keep the app open.";
++        importStatus = "正在导入镜像… 请保持应用打开。";
+         refresh();
+         new Thread(() -> {
+             String error = null;
+             File staging = new File(getFilesDir(), "disc-import");
+             ArrayList<File> installed = new ArrayList<>();
+             try {
+-                if (!staging.exists() && !staging.mkdirs()) throw new java.io.IOException("Cannot create import directory");
++                if (!staging.exists() && !staging.mkdirs()) throw new java.io.IOException("无法创建导入目录。");
+                 ArrayList<File> copied = new ArrayList<>();
+                 String rootId = DocumentsContract.getTreeDocumentId(tree);
+                 Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, rootId);
+                 String[] columns = {DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                     DocumentsContract.Document.COLUMN_DISPLAY_NAME};
+                 try (Cursor cursor = getContentResolver().query(children, columns, null, null, null)) {
+-                    if (cursor == null) throw new java.io.IOException("Cannot read the selected folder");
++                    if (cursor == null) throw new java.io.IOException("无法读取所选文件夹。");
+                     while (cursor.moveToNext()) {
+                         String name = cursor.getString(1);
+                         if (name == null || name.contains("/") || name.contains("\\") || name.equals(".") || name.equals("..")) continue;
+                         String lower = name.toLowerCase(Locale.ROOT);
+-                        if (!lower.endsWith(".cue") && !lower.endsWith(".bin")) continue;
++                        if (!lower.endsWith(".cue") && !lower.endsWith(".bin") && !lower.endsWith(".chd")) continue;
+                         if (new File(new File(getFilesDir(), "discs"), name).exists())
+-                            throw new java.io.IOException("An image named " + name + " is already imported. Existing images were kept.");
++                            throw new java.io.IOException("名为 " + name + " 的镜像已存在，已保留原有镜像。");
+                         Uri source = DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0));
+                         File target = new File(staging, name);
+-                        importStatus = "Importing " + name + "…";
++                        importStatus = "正在导入 " + name + "…";
+                         notifyImport(null);
+                         try (InputStream input = getContentResolver().openInputStream(source);
+                              FileOutputStream output = new FileOutputStream(target)) {
+-                            if (input == null) throw new java.io.IOException("Cannot open " + name);
++                            if (input == null) throw new java.io.IOException("无法打开 " + name);
+                             byte[] buffer = new byte[1024 * 1024];
+                             int size;
+                             while ((size = input.read(buffer)) != -1) output.write(buffer, 0, size);
+@@ -518,10 +666,13 @@ public class LauncherActivity extends Activity {
+                     }
+                 }
+                 boolean hasCue = false;
+-                for (File file : copied) if (file.getName().toLowerCase(Locale.ROOT).endsWith(".cue")) hasCue = true;
+-                if (!hasCue) throw new java.io.IOException("No CUE image found in this folder");
++                for (File file : copied) {
++                    String lower = file.getName().toLowerCase(Locale.ROOT);
++                    if (lower.endsWith(".cue") || lower.endsWith(".chd")) hasCue = true;
++                }
++                if (!hasCue) throw new java.io.IOException("此文件夹中没有找到 CUE 或 CHD 镜像");
+                 File discs = new File(getFilesDir(), "discs");
+-                if (!discs.exists() && !discs.mkdirs()) throw new java.io.IOException("Cannot create disc directory");
++                if (!discs.exists() && !discs.mkdirs()) throw new java.io.IOException("无法创建光盘目录。");
+                 // Complete every copy before installing images; existing images are never overwritten.
+                 // Publish BINs before CUEs so an interrupted installation cannot
+                 // expose a new CUE before its newly imported data files exist.
+@@ -531,7 +682,7 @@ public class LauncherActivity extends Activity {
+                 for (File file : copied) {
+                     File destination = new File(discs, file.getName());
+                     if (!file.renameTo(destination))
+-                        throw new java.io.IOException("Cannot install " + file.getName());
++                        throw new java.io.IOException("无法安装 " + file.getName());
+                     installed.add(destination);
+                 }
+             } catch (Exception failure) {
+diff --git a/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+new file mode 100644
+index 000000000..cb73a9572
+--- /dev/null
++++ b/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
++    <background android:drawable="@mipmap/ic_launcher_background"/>
++    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
++</adaptive-icon>
+diff --git a/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml b/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+new file mode 100644
+index 000000000..cb73a9572
+--- /dev/null
++++ b/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
++    <background android:drawable="@mipmap/ic_launcher_background"/>
++    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
++</adaptive-icon>
+diff --git a/android/build.gradle b/android/build.gradle
+index c8edbd4f7..a0b6168ab 100644
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -7,7 +7,7 @@ buildscript {
+         }
+         google()
+     }
+-    dependencies { classpath 'com.android.tools.build:gradle:8.7.3' }
++    dependencies { classpath 'com.android.tools.build:gradle:8.5.2' }
+ }
+ allprojects {
+     repositories {
+diff --git a/mods/host/ui/pe_ui_raster.c b/mods/host/ui/pe_ui_raster.c
+index 0310e32b1..698ad5ab5 100644
+--- a/mods/host/ui/pe_ui_raster.c
++++ b/mods/host/ui/pe_ui_raster.c
+@@ -31,14 +31,22 @@ static int s_zh_state;
+ 
+ static void *pe_ui_asset(const char *name, size_t limit, size_t *size_out) {
+     char path[4096];
+-    const char *base = SDL_GetBasePath();
+     SDL_IOStream *io;
+     Sint64 size;
+     void *data;
+ 
++#if defined(__ANDROID__)
++    /* Android has no folder beside the executable: fonts live in the APK assets and
++     * SDL_IOFromFile reads a relative path from there. */
++    (void)path;
++    io = SDL_IOFromFile(name, "rb");
++#else
++    const char *base = SDL_GetBasePath();
++
+     if (!base || !*base) return NULL;
+     if (snprintf(path, sizeof(path), "%s%s", base, name) >= (int)sizeof(path)) return NULL;
+     io = SDL_IOFromFile(path, "rb");
++#endif
+     if (!io) return NULL;
+     size = SDL_GetIOSize(io);
+     if (size <= 0 || (size_t)size > limit) { SDL_CloseIO(io); return NULL; }
+diff --git a/src/main/boot/main.c b/src/main/boot/main.c
+index 9e8fd77d4..e93f24831 100644
+--- a/src/main/boot/main.c
++++ b/src/main/boot/main.c
+@@ -294,6 +294,11 @@ static int Host_IsAbsolutePath(const char *path) {
+ 
+ static int Host_DataPath(char *out, size_t capacity, const char *path) {
+     int n;
++#if defined(__ANDROID__)
++    /* Image bundled in the APK: read in place through the asset descriptor (no copy). */
++    if (path && strncmp(path, "assets:", 7) == 0) n = snprintf(out, capacity, "%s", path);
++    else
++#endif
+     if (Host_IsAbsolutePath(path)) n = snprintf(out, capacity, "%s", path);
+     else n = snprintf(out, capacity, "%s/%s", Host_ExecutableDir(), path);
+     if (n < 0 || (size_t)n >= capacity) {
+@@ -1718,7 +1723,13 @@ static int Host_InstallCardPaths(const char *base) {
+ 
+ static void Host_InitOptions(int enabled) {
+     host_options.enabled = enabled;
++#ifdef __ANDROID__
++    /* First launch has no saved toml yet: 1x turns the Chinese internal UI into mush on a
++     * 1080p-class handheld, so Android starts at 2x. The settings menu still edits it. */
++    host_options.scale = 2;
++#else
+     host_options.scale = 1;
++#endif
+     host_options.geometry_correction = 1;
+     host_options.antialiasing = 0;
+     host_options.model_filtering = 0;
+@@ -5847,7 +5858,7 @@ int main(int argc, char **argv) {
+         }
+     }
+ 
+-mount_images:
++mount_images: ; /* C11: a label must precede a statement; clang rejects a declaration here */
+     unsigned mounted_region = ~0u;
+     for (unsigned slot = 0; slot < 2; ++slot) {
+         if (!paths[slot]) {
+diff --git a/src/main/boot/settings_overlay.h b/src/main/boot/settings_overlay.h
+index ceb7d5144..bc0908683 100644
+--- a/src/main/boot/settings_overlay.h
++++ b/src/main/boot/settings_overlay.h
+@@ -668,14 +668,22 @@ static int OverlayFontReady(void) {
+ /* Reads a whole file beside the executable into memory; NULL when absent. */
+ static void *OverlayReadAsset(const char *name, size_t limit, size_t *size_out) {
+     char path[4096];
+-    const char *base = SDL_GetBasePath();
+     SDL_IOStream *io;
+     Sint64 size;
+     void *data;
+ 
++#if defined(__ANDROID__)
++    /* Android has no folder beside the executable: fonts live in the APK assets and
++     * SDL_IOFromFile reads a relative path from there. */
++    (void)path;
++    io = SDL_IOFromFile(name, "rb");
++#else
++    const char *base = SDL_GetBasePath();
++
+     if (!base || !*base) return NULL;
+     if (snprintf(path, sizeof(path), "%s%s", base, name) >= (int)sizeof(path)) return NULL;
+     io = SDL_IOFromFile(path, "rb");
++#endif
+     if (!io) return NULL;
+     size = SDL_GetIOSize(io);
+     if (size <= 0 || (size_t)size > limit) {
+diff --git a/src/main/cdrom/scene_assets.c b/src/main/cdrom/scene_assets.c
+index 2d9105158..23f47feaf 100644
+--- a/src/main/cdrom/scene_assets.c
++++ b/src/main/cdrom/scene_assets.c
+@@ -1,3 +1,6 @@
++#if defined(__ANDROID__) && !defined(_BSD_SOURCE)
++#define _BSD_SOURCE 1 /* bionic's funopen (__USE_BSD) for the APK asset FILE*; before any include */
++#endif
+ #include "pe1/dialogue_alpha.h"
+ #if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+ #define _POSIX_C_SOURCE 200809L
+@@ -286,6 +289,77 @@ void Draw_ClearOnFlag(void) {
+ #include <stdarg.h>
+ #include <string.h>
+ #include <SDL3/SDL_stdinc.h>
++#if defined(__ANDROID__)
++#include <errno.h>
++#include <unistd.h>
++#include <SDL3/SDL.h>
++#include <android/asset_manager.h>
++#include <android/asset_manager_jni.h>
++
++/* A read-only FILE* over the [start, start+length) range of an APK asset's descriptor. */
++typedef struct DiscAssetFile { int fd; long long start, length, pos; } DiscAssetFile;
++
++static int disc_asset_read(void *cookie, char *data, int size) {
++    DiscAssetFile *file = (DiscAssetFile *)cookie;
++    if (size <= 0 || file->pos >= file->length) return 0;
++    if (file->pos + size > file->length) size = (int)(file->length - file->pos);
++    ssize_t got = pread(file->fd, data, (size_t)size, (off_t)(file->start + file->pos));
++    if (got < 0) return -1;
++    if (got == 0) return 0;
++    file->pos += got;
++    return (int)got;
++}
++
++static fpos_t disc_asset_seek(void *cookie, fpos_t offset, int whence) {
++    DiscAssetFile *file = (DiscAssetFile *)cookie;
++    long long base = whence == SEEK_SET ? 0 : whence == SEEK_CUR ? file->pos : file->length;
++    long long next = base + (long long)offset;
++    if (next < 0) { errno = EINVAL; return (fpos_t)-1; }
++    file->pos = next;
++    return (fpos_t)next;
++}
++
++static int disc_asset_close(void *cookie) {
++    DiscAssetFile *file = (DiscAssetFile *)cookie;
++    close(file->fd);
++    SDL_free(file);
++    return 0;
++}
++
++/* "assets:<path>" opens a file inside the installed APK without copying it out: the APK
++ * descriptor is read at the asset's own offset (stored entries only; a compressed asset
++ * yields no descriptor here and the caller keeps its copy-out fallback). */
++static FILE *Disc_AssetFile(const char *name) {
++    JNIEnv *env = SDL_GetAndroidJNIEnv();
++    jobject activity = SDL_GetAndroidActivity();
++    if (!env || !activity || !name) return NULL;
++    jclass cls = (*env)->GetObjectClass(env, activity);
++    jmethodID get_assets = cls ? (*env)->GetMethodID(env, cls, "getAssets",
++        "()Landroid/content/res/AssetManager;") : NULL;
++    jobject manager = get_assets ? (*env)->CallObjectMethod(env, activity, get_assets) : NULL;
++    AAssetManager *assets = manager ? AAssetManager_fromJava(env, manager) : NULL;
++    AAsset *asset = assets ? AAssetManager_open(assets, name, AASSET_MODE_RANDOM) : NULL;
++    if (manager) (*env)->DeleteLocalRef(env, manager);
++    if (cls) (*env)->DeleteLocalRef(env, cls);
++    (*env)->DeleteLocalRef(env, activity); /* SDL_GetAndroidActivity returns a local reference */
++    if ((*env)->ExceptionCheck(env)) {
++        (*env)->ExceptionClear(env);
++        if (asset) AAsset_close(asset);
++        return NULL;
++    }
++    if (!asset) return NULL;
++    off64_t start = 0, length = 0;
++    int fd = AAsset_openFileDescriptor64(asset, &start, &length);
++    AAsset_close(asset);
++    if (fd < 0 || length <= 0) { if (fd >= 0) close(fd); return NULL; }
++    DiscAssetFile *file = (DiscAssetFile *)SDL_malloc(sizeof *file);
++    if (!file) { close(fd); return NULL; }
++    file->fd = fd; file->start = (long long)start; file->length = (long long)length; file->pos = 0;
++    FILE *stream = funopen(file, disc_asset_read, NULL, disc_asset_seek, disc_asset_close);
++    if (!stream) { close(fd); SDL_free(file); }
++    return stream;
++}
++#endif
+ FILE *Disc_Utf8File(const char *path,const char *mode) {
+ #ifdef _WIN32
+     wchar_t *wide_path=(wchar_t *)SDL_iconv_string("UTF-16LE","UTF-8",path,strlen(path)+1);
+@@ -293,6 +367,9 @@ FILE *Disc_Utf8File(const char *path,const char *mode) {
+     FILE *file=wide_path&&wide_mode?_wfopen(wide_path,wide_mode):NULL;
+     SDL_free(wide_path);SDL_free(wide_mode);return file;
+ #else
++#if defined(__ANDROID__)
++    if (strncmp(path, "assets:", 7) == 0) return Disc_AssetFile(path + 7);
++#endif
+     return fopen(path,mode);
+ #endif
+ }
